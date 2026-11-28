@@ -8,10 +8,14 @@ Text inside comments like this one is not shown on GitHub.
 ## 1.8.27
 - Fix for #93: no more freezing when moving or renaming large folders
 - Fix for #331: folder notes sometimes not opening on folder click
-- Fix for #287 and #343: overview links disappearing from the graph view
-- Fix for #332, #315, #335, #283, #345, #309, #337
+- Fix for #287: overview links disappearing from the graph view
+- Fix for #330, #332, #315, #335, #283, #345, #309, #337
 - Fixed folder overviews making Obsidian laggy over time (#353)
 - New advanced setting "File explorer reveal margin" (#274)
+- Settings now support Obsidian's new settings API, with sub-pages for each section
+- New "Include subfolders" toggle for exclude patterns, so a pattern also covers the subfolders of a matching folder (#362, thanks @mnaoumov)
+- Folder overview: fix for #356, the title showing up even when "Show the title" is off
+- Folder overview: sort by the Front Matter Title when that integration is enabled
 
 ## 1.8.26
 Fix for #328
