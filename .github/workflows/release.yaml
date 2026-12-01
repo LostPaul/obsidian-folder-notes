@@ -61,6 +61,7 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
+          VERSION=${GITHUB_REF#refs/tags/}
           git add manifest.json
           git commit -m "Update manifest.json to version $VERSION" || echo "No changes to commit"
           git push origin main
@@ -101,7 +102,8 @@ jobs:
         continue-on-error: true
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_RELEASE }}
-          DISCORD_ROLE: ${{ vars.DISCORD_ROLE_RELEASE }}
+          # "Folder Notes Update" role; the DISCORD_ROLE_RELEASE variable overrides it
+          DISCORD_ROLE: ${{ vars.DISCORD_ROLE_RELEASE || '1406909503668228188' }}
         run: |
           if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK_RELEASE secret set, skipping"; exit 0; fi
           VERSION=${GITHUB_REF#refs/tags/}
