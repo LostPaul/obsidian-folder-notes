@@ -32,7 +32,7 @@ export default class DeleteConfirmationModal extends Modal {
 				break;
 		}
 
-		const buttonContainer = contentEl.createEl('div', { cls: 'modal-button-container' });
+		const buttonContainer = contentEl.createDiv({ cls: 'modal-button-container' });
 
 		if (!Platform.isMobile) {
 			const checkbox = buttonContainer.createEl('label', { cls: 'mod-checkbox' });

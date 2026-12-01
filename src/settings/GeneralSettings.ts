@@ -126,7 +126,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 
 	const setting0 = new Setting(containerEl);
 	setting0.setName('Supported file types');
-	const desc0 = document.createDocumentFragment();
+	const desc0 = createFragment();
 	desc0.append(
 		'Specify which file types are allowed as folder notes. Applies to both new and existing folders. Adding many types may affect performance.',
 	);
@@ -480,12 +480,13 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 
 	settingsTab.settingsPage.createEl('h3', { text: 'Integration & compatibility' });
 
-	const desc1 = document.createDocumentFragment();
+	const desc1 = createFragment();
 
-	const link = activeDocument.createElement('a');
-	link.href = 'https://github.com/snezhig/obsidian-front-matter-title';
-	link.textContent = 'Front matter title plugin';
-	link.target = '_blank';
+	const link = createEl('a', {
+		text: 'Front matter title plugin',
+		href: 'https://github.com/snezhig/obsidian-front-matter-title',
+		attr: { target: '_blank' },
+	});
 
 	desc1.append(
 		'Allows you to use the ',

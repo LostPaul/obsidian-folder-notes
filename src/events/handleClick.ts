@@ -17,9 +17,10 @@ export async function handleViewHeaderClick(
 	event.stopImmediatePropagation();
 	event.preventDefault();
 	event.stopPropagation();
-	if (!(event.target instanceof HTMLElement)) return;
+	const { targetNode } = event;
+	if (!targetNode?.instanceOf(HTMLElement)) return;
 
-	const folderPath = event.target.getAttribute('data-path');
+	const folderPath = targetNode.getAttribute('data-path');
 	if (!folderPath) { return; }
 
 	if (await isExcludedFolder(event, plugin, folderPath)) return;
@@ -33,8 +34,8 @@ export async function handleViewHeaderClick(
 	} else if (event.altKey || Keymap.isModEvent(event) === 'tab') {
 		if (await handleFolderNoteCreation(event, plugin, folderPath)) return;
 	}
-	(event.target).onclick = null;
-	(event.target).click();
+	targetNode.onclick = null;
+	targetNode.click();
 }
 
 async function isExcludedFolder(

@@ -23,7 +23,7 @@ export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 			if (!activeLeaf) return;
 
 			const titleContainer = activeLeaf.querySelector('.view-header-title-container');
-			if (!(titleContainer instanceof HTMLElement)) return;
+			if (!titleContainer?.instanceOf(HTMLElement)) return;
 
 			updateFolderNamesInPath(plugin, titleContainer);
 		}),
@@ -77,7 +77,7 @@ function observeFolderTitleMutations(plugin: FolderNotesPlugin): void {
 		});
 	});
 
-	fileExplorerMutationObserver.observe(document, { childList: true, subtree: true });
+	fileExplorerMutationObserver.observe(window.document, { childList: true, subtree: true });
 }
 
 function getAffectedFolderPath(target: Node): string | null {
@@ -151,7 +151,7 @@ async function setupFolderTitle(
 		plugin.mouseEvent = event;
 
 		if (!Keymap.isModEvent(event)) return;
-		if (!(event.target instanceof HTMLElement)) return;
+		if (!event.targetNode?.instanceOf(HTMLElement)) return;
 
 		const folderNote = getFolderNote(plugin, folderPath);
 		if (!folderNote) return;
@@ -160,7 +160,7 @@ async function setupFolderTitle(
 			event,
 			source: 'preview',
 			hoverParent: { file: folderNote },
-			targetEl: event.target,
+			targetEl: event.targetNode,
 			linktext: folderNote.basename,
 			sourcePath: folderNote.path,
 		});
@@ -188,7 +188,7 @@ async function updateFolderNamesInPath(
 	}
 
 	for (const breadcrumb of Array.from(titleParent?.childNodes ?? [])) {
-		if (!(breadcrumb instanceof HTMLElement)) continue;
+		if (!breadcrumb.instanceOf(HTMLElement)) continue;
 		if (breadcrumb.classList.contains('view-header-breadcrumb-separator')) {
 			if (breadcrumb.nextSibling === null) {
 				breadcrumb.classList.add('is-last-separator');
@@ -249,12 +249,9 @@ async function updateFolderNamesInPath(
 // - options: Optional object with a 'timeout' property (in milliseconds).
 function scheduleIdle(callback: () => void, options?: { timeout: number }): void {
 	const DEFAULT_IDLE_TIMEOUT = 200;
-	if ('requestIdleCallback' in window) {
-		const windowWithIdle = window as Window & {
-			requestIdleCallback: (callback: () => void, options?: { timeout: number }) => void
-		};
-		windowWithIdle.requestIdleCallback(callback, options);
+	if (typeof window.requestIdleCallback === 'function') {
+		window.requestIdleCallback(callback, options);
 	} else {
-		globalThis.setTimeout(callback, options?.timeout || DEFAULT_IDLE_TIMEOUT);
+		window.setTimeout(callback, options?.timeout || DEFAULT_IDLE_TIMEOUT);
 	}
 }

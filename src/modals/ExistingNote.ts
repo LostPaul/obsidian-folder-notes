@@ -38,7 +38,7 @@ export default class ExistingFolderNoteModal extends Modal {
 		setting.infoEl.parentElement?.classList.add('fn-delete-confirmation-modal');
 
 		// Create a container for the buttons and the checkbox
-		const buttonContainer = setting.infoEl.createEl('div', { cls: 'fn-delete-confirmation-modal-buttons' });
+		const buttonContainer = setting.infoEl.createDiv({ cls: 'fn-delete-confirmation-modal-buttons' });
 		if (Platform.isMobileApp) {
 			const confirmButton = buttonContainer.createEl('button', {
 				text: 'Rename and don\'t ask again',
@@ -60,7 +60,7 @@ export default class ExistingFolderNoteModal extends Modal {
 					this.plugin.settings.showRenameConfirmation = true;
 				}
 			});
-			const checkBoxText = buttonContainer.createEl('span', { text: 'Don\'t ask again' });
+			const checkBoxText = buttonContainer.createSpan({ text: 'Don\'t ask again' });
 			checkBoxText.addEventListener('click', () => {
 				checkbox.click();
 			});
