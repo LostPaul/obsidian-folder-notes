@@ -25,9 +25,10 @@ export default class DeleteConfirmationModal extends Modal {
 				modalContent.createEl('p', { text: 'It will be moved to your Obsidian trash, which is located in the ".trash" hidden folder in your vault.' });
 				break;
 			case 'delete':
-				modalContent
-					.createEl('p', { text: 'It will be permanently deleted.' })
-					.setCssStyles({ color: 'red' });
+				modalContent.createEl('p', {
+					text: 'It will be permanently deleted.',
+					cls: 'fn-warning-text',
+				});
 				break;
 		}
 
