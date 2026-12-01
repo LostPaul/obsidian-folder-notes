@@ -1,4 +1,3 @@
-/* eslint-disable max-len */
 import {
 	Platform,
 	type Setting, type SettingDefinitionItem, type SettingGroupItem,
@@ -93,7 +92,12 @@ function restartDesc(desc: string): DocumentFragment {
 	});
 }
 
-function toggle(name: string, key: string, desc?: string | DocumentFragment, extra: Partial<SettingGroupItem> = {}): SettingGroupItem {
+function toggle(
+	name: string,
+	key: string,
+	desc?: string | DocumentFragment,
+	extra: Partial<SettingGroupItem> = {},
+): SettingGroupItem {
 	return { name, desc, control: { type: 'toggle', key }, ...extra } as SettingGroupItem;
 }
 
@@ -651,12 +655,16 @@ function excludedFoldersPage(tab: SettingsTab): SettingDefinitionPage {
 					{
 						name: 'Exclude folder default settings',
 						desc: 'Settings applied to newly excluded folders.',
-						action: () => new ExcludedFolderSettings(tab.app, plugin, plugin.settings.excludeFolderDefaultSettings).open(),
+						action: () => new ExcludedFolderSettings(
+							tab.app, plugin, plugin.settings.excludeFolderDefaultSettings,
+						).open(),
 					},
 					{
 						name: 'Exclude pattern default settings',
 						desc: 'Settings applied to newly excluded patterns.',
-						action: () => new PatternSettings(tab.app, plugin, plugin.settings.excludePatternDefaultSettings).open(),
+						action: () => new PatternSettings(
+							tab.app, plugin, plugin.settings.excludePatternDefaultSettings,
+						).open(),
 					},
 				],
 			},

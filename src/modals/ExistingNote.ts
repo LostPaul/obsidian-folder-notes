@@ -33,13 +33,11 @@ export default class ExistingFolderNoteModal extends Modal {
 		const { contentEl } = this;
 		contentEl.createEl('h2', { text: 'A folder note for this folder already exists' });
 		const setting = new Setting(contentEl);
-		// eslint-disable-next-line max-len
 		setting.infoEl.createEl('p', { text: 'Are you sure you want to turn the note into a folder note and rename the existing folder note?' });
 
 		setting.infoEl.parentElement?.classList.add('fn-delete-confirmation-modal');
 
 		// Create a container for the buttons and the checkbox
-		// eslint-disable-next-line max-len
 		const buttonContainer = setting.infoEl.createEl('div', { cls: 'fn-delete-confirmation-modal-buttons' });
 		if (Platform.isMobileApp) {
 			const confirmButton = buttonContainer.createEl('button', {

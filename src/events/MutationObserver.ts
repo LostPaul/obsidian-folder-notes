@@ -174,7 +174,7 @@ async function setupFolderTitle(
 	});
 }
 
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- one branch per breadcrumb state
 async function updateFolderNamesInPath(
 	plugin: FolderNotesPlugin,
 	titleContainer: HTMLElement,

@@ -105,7 +105,7 @@ export function handleFolderMove(file: TFolder, oldPath: string, plugin: FolderN
 	plugin.app.fileManager.renameFile(folderNote, newPath);
 }
 
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- one branch per kind of move
 export async function handleFileMove(
 	file: TFile,
 	oldPath: string,
@@ -255,7 +255,7 @@ export async function handleFolderRename(
 	plugin.app.fileManager.renameFile(folderNote, newPath);
 }
 
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- one branch per kind of rename
 export async function handleFileRename(
 	file: TFile,
 	oldPath: string,

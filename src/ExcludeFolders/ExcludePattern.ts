@@ -29,14 +29,13 @@ export class ExcludePattern {
 		this.string = pattern;
 		this.position = position;
 		this.subFolders = plugin.settings.excludePatternDefaultSettings.subFolders;
-		// eslint-disable-next-line max-len
 		this.includeSubfolders = plugin.settings.excludePatternDefaultSettings.includeSubfolders ?? false;
 		this.disableSync = plugin.settings.excludePatternDefaultSettings.disableSync;
 		this.disableAutoCreate = plugin.settings.excludePatternDefaultSettings.disableAutoCreate;
 		this.disableFolderNote = plugin.settings.excludePatternDefaultSettings.disableFolderNote;
 		this.enableCollapsing = plugin.settings.excludePatternDefaultSettings.enableCollapsing;
-		// eslint-disable-next-line max-len
-		this.excludeFromFolderOverview = plugin.settings.excludePatternDefaultSettings.excludeFromFolderOverview;
+		this.excludeFromFolderOverview =
+			plugin.settings.excludePatternDefaultSettings.excludeFromFolderOverview;
 		this.path = '';
 		this.hideInSettings = false;
 		this.showFolderNote = plugin.settings.excludePatternDefaultSettings.showFolderNote;

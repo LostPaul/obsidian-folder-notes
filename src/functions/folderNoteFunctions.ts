@@ -1,5 +1,3 @@
-/* eslint-disable complexity */
-/* eslint-disable max-len */
 import type FolderNotesPlugin from '../main';
 import ExistingFolderNoteModal from '../modals/ExistingNote';
 import { applyTemplate } from '../template';
@@ -36,7 +34,7 @@ import {
 } from 'src/functions/utils';
 
 
-
+// eslint-disable-next-line complexity -- covers every file type and storage location
 export async function createFolderNote(
 	plugin: FolderNotesPlugin,
 	folderPath: string,
@@ -91,7 +89,9 @@ export async function createFolderNote(
 	}
 
 	if (!folderNote) {
-		folderNote = await handleCreateFolderNote(plugin, folderNoteType, openFile, leaf, folderNote, path, extension);
+		folderNote = await handleCreateFolderNote(
+			plugin, folderNoteType, openFile, leaf, folderNote, path, extension,
+		);
 	} else {
 		await plugin.app.fileManager.renameFile(folderNote, path);
 	}
@@ -158,7 +158,15 @@ function getArgs(
 	};
 }
 
-async function handleCreateFolderNote(plugin: FolderNotesPlugin, folderNoteType: string, openFile: boolean, leaf: WorkspaceLeaf, folderNote: TFile | null | undefined, path: string, extension?: string): Promise<TFile> {
+async function handleCreateFolderNote(
+	plugin: FolderNotesPlugin,
+	folderNoteType: string,
+	openFile: boolean,
+	leaf: WorkspaceLeaf,
+	folderNote: TFile | null | undefined,
+	path: string,
+	extension?: string,
+): Promise<TFile> {
 	let content = '';
 	if (extension !== '.md' && extension) {
 		if (

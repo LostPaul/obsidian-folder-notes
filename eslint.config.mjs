@@ -159,6 +159,8 @@ export default [
 				'warn', {
 					code: 110,
 					ignoreComments: true,
+					ignoreStrings: true,
+					ignoreTemplateLiterals: true,
 				}
 			],
 			'no-inline-comments': 'warn',
@@ -172,6 +174,12 @@ export default [
 					ignoreClassFieldInitialValues: true,
 				}
 			],
+		}
+	},
+	{
+		files: ["src/functions/generateId.ts"],
+		rules: {
+			"no-magic-numbers": "off"
 		}
 	}
 ];

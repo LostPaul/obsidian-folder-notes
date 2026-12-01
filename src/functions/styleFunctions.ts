@@ -28,7 +28,7 @@ export function refreshAllFolderStyles(forceReload = false, plugin: FolderNotesP
 /**
  * @description Updates the CSS classes for a specific folder in the file explorer.
  */
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- one branch per folder note state
 export async function updateCSSClassesForFolder(
 	folderPath: string,
 	plugin: FolderNotesPlugin,

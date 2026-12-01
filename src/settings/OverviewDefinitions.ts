@@ -1,4 +1,3 @@
-/* eslint-disable max-len */
 import type { Setting, SettingDefinitionItem, SettingGroupItem } from 'obsidian';
 import type { SettingsTab } from './SettingsTab';
 import type { includeTypes } from '../obsidian-folder-overview/src/FolderOverview';

@@ -1,5 +1,3 @@
-
-/* eslint-disable max-len */
 import { Setting, Platform } from 'obsidian';
 import type { SettingsTab } from './SettingsTab';
 import { ListComponent } from '../functions/ListComponent';
@@ -13,7 +11,7 @@ import RenameFolderNotesModal from './modals/RenameFns';
 
 let debounceTimer: number | undefined;
 
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- renders every general setting in one pass
 export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	const containerEl = settingsTab.settingsPage;
 	const nameSetting = new Setting(containerEl)

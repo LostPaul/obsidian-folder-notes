@@ -554,7 +554,6 @@ export default class FolderNotesPlugin extends Plugin {
 				});
 			}
 		} catch (e) {
-			// eslint-disable-next-line max-len
 			new Notice('Error creating folder overview (folder notes plugin) - check console for more details');
 			console.error(e);
 		}
