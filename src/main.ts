@@ -286,8 +286,7 @@ export default class FolderNotesPlugin extends Plugin {
 		if (fileExplorerPlugin) {
 			const fileExplorerInstance = fileExplorerPlugin as unknown as FileExplorerPluginLike;
 			const originalRevealInFolder =
-				(fileExplorerInstance.revealInFolder as unknown as FileExplorerPluginLike['revealInFolder'])
-					.bind(fileExplorerInstance);
+				fileExplorerInstance.revealInFolder.bind(fileExplorerInstance);
 			fileExplorerInstance.revealInFolder = (file: TAbstractFile): void => {
 				if (file instanceof TFile) {
 					const folder = getFolder(this, file);
@@ -333,10 +332,8 @@ export default class FolderNotesPlugin extends Plugin {
 		const { clipboardManager } = editMode;
 		const clipboardProto = Object.getPrototypeOf(clipboardManager) as ClipboardManagerLike;
 
-		const originalHandleDragOver =
-			clipboardProto.handleDragOver as unknown as ClipboardManagerLike['handleDragOver'];
-		const originalHandleDrop =
-			clipboardProto.handleDrop as unknown as ClipboardManagerLike['handleDrop'];
+		const originalHandleDragOver = clipboardProto.handleDragOver;
+		const originalHandleDrop = clipboardProto.handleDrop;
 		const folderNoteOf = (folder: TFolder): TFile | null | undefined =>
 			getFolderNote(this, folder.path);
 		clipboardProto.handleDragOver = function (evt: DragEvent, ...args: unknown[]): void {

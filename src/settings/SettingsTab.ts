@@ -333,7 +333,7 @@ export class SettingsTab extends PluginSettingTab {
 
 	async saveOverviewDefaults(): Promise<void> {
 		await this.save();
-		this.plugin.updateOverviewView(this.plugin);
+		void this.plugin.updateOverviewView(this.plugin);
 	}
 
 	refresh(): void {

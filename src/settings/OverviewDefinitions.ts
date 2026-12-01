@@ -21,7 +21,7 @@ const INCLUDE_TYPE_OPTIONS: Record<string, string> = {
 };
 
 function toggle(name: string, field: string, desc?: string, visible?: () => boolean): SettingGroupItem {
-	return { name, desc, visible, control: { type: 'toggle', key: `${KEY}.${field}` } } as SettingGroupItem;
+	return { name, desc, visible, control: { type: 'toggle', key: `${KEY}.${field}` } };
 }
 
 function docsLink(text: string, anchor: string, before = ''): DocumentFragment {
@@ -47,7 +47,7 @@ function renderIncludeTypes(tab: SettingsTab, setting: Setting): void {
 	setting.addDropdown((dropdown) => {
 		Object.entries(INCLUDE_TYPE_OPTIONS)
 			.filter(([value]) => !overview.includeTypes.includes(value as includeTypes))
-			.forEach(([value, label]) => dropdown.addOption(value, label));
+			.forEach(([value, label]) => { dropdown.addOption(value, label); });
 		dropdown.addOption('+', '+');
 		dropdown.setValue('+');
 		dropdown.onChange(async (value) => {

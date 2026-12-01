@@ -51,7 +51,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 						settingsTab.plugin,
 						'Rename all existing folder notes',
 						'When you click on "Confirm" all existing folder notes will be renamed to the new folder note name.',
-						settingsTab.renameFolderNotes,
+						() => settingsTab.renameFolderNotes(),
 						[settingsTab.plugin.settings.oldFolderNoteName ?? '{{folder_name}}'])
 						.open();
 				}),
@@ -118,7 +118,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 			dropdown
 				.setValue(defaultType)
 				.onChange(async (value: string) => {
-					settingsTab.plugin.settings.folderNoteType = value as '.md' | '.canvas' | '.ask';
+					settingsTab.plugin.settings.folderNoteType = value;
 					void settingsTab.plugin.saveSettings();
 					settingsTab.refresh();
 				});
@@ -250,7 +250,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 						settingsTab.plugin,
 						'Switch storage location',
 						'When you click on "Confirm" all folder notes will be moved to the new storage location.',
-						settingsTab.switchStorageLocation,
+						(oldMethod) => settingsTab.switchStorageLocation(oldMethod),
 						[oldStorageLocation],
 					).open();
 				}),

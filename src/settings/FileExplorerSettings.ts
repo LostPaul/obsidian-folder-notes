@@ -96,7 +96,7 @@ export async function renderFileExplorer(settingsTab: SettingsTab): Promise<void
 						settingsTab.plugin.settings.frontMatterTitle.explorer = value;
 						await settingsTab.plugin.saveSettings();
 						settingsTab.plugin.app.vault.getFiles().forEach((file) => {
-							settingsTab.plugin.fmtpHandler?.fmptUpdateFileName(
+							void settingsTab.plugin.fmtpHandler?.fmptUpdateFileName(
 								{
 									id: '',
 									result: false,

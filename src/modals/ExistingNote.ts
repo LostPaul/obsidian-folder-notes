@@ -48,7 +48,7 @@ export default class ExistingFolderNoteModal extends Modal {
 				this.plugin.settings.showRenameConfirmation = false;
 				void this.plugin.saveSettings();
 				this.close();
-				turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
+				void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
 			});
 		} else {
 			const checkbox = buttonContainer.createEl('input', { type: 'checkbox' });
@@ -70,7 +70,7 @@ export default class ExistingFolderNoteModal extends Modal {
 		button.addEventListener('click', () => {
 			void this.plugin.saveSettings();
 			this.close();
-			turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
+			void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
 		});
 		button.focus();
 		const cancelButton = buttonContainer.createEl('button', { text: 'Cancel' });

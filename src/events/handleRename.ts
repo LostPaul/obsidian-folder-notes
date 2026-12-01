@@ -29,7 +29,7 @@ export function handleRename(
 
 	if (folder instanceof TFolder) {
 		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
+			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
 		} else {
 			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
 		}
@@ -37,7 +37,7 @@ export function handleRename(
 
 	if (oldFolder instanceof TFolder) {
 		if (plugin.isEmptyFolderNoteFolder(oldFolder) && getFolderNote(plugin, oldFolder.path)) {
-			addCSSClassToFileExplorerEl(oldFolder.path, 'only-has-folder-note', true, plugin);
+			void addCSSClassToFileExplorerEl(oldFolder.path, 'only-has-folder-note', true, plugin);
 		} else {
 			removeCSSClassFromFileExplorerEL(oldFolder.path, 'only-has-folder-note', true, plugin);
 		}
@@ -52,17 +52,17 @@ export function handleRename(
 			void updateCSSClassesForFolder(file.path, plugin);
 		});
 		if (isFolderRename(folder, oldPath)) {
-			handleFolderRename(folder, oldPath, plugin);
+			void handleFolderRename(folder, oldPath, plugin);
 			return;
 		}
 		return handleFolderMove(folder, oldPath, plugin);
 
 	} else if (file instanceof TFile) {
 		if (isFileRename(file, oldPath)) {
-			handleFileRename(file, oldPath, plugin);
+			void handleFileRename(file, oldPath, plugin);
 			return;
 		}
-		handleFileMove(file, oldPath, plugin);
+		void handleFileMove(file, oldPath, plugin);
 		return;
 
 	}
@@ -102,7 +102,7 @@ export function handleFolderMove(file: TFolder, oldPath: string, plugin: FolderN
 		newPath = `${newFolder.parent?.path}/${folderNote.name}`;
 	}
 
-	plugin.app.fileManager.renameFile(folderNote, newPath);
+	void plugin.app.fileManager.renameFile(folderNote, newPath);
 }
 
 // eslint-disable-next-line complexity -- one branch per kind of move
@@ -201,10 +201,10 @@ function renameExistingFolderNote(
 		excludedFolder.disableSync = true;
 		updateExcludedFolder(plugin, excludedFolder, excludedFolder);
 	}
-	plugin.app.fileManager.renameFile(file, oldPath).then(() => {
+	void plugin.app.fileManager.renameFile(file, oldPath).then(() => {
 		if (!excludedFolder) { return; }
 		if (!excludedFolderExisted) {
-			deleteExcludedFolder(plugin, excludedFolder);
+			void deleteExcludedFolder(plugin, excludedFolder);
 		} else if (!disabledSync) {
 			excludedFolder.disableSync = false;
 			updateExcludedFolder(plugin, excludedFolder, excludedFolder);
@@ -252,7 +252,7 @@ export async function handleFolderRename(
 		folderNote.path = `${file.path}/${folderNote.name}`;
 		newPath = `${file.path}/${fileName}.${folderNote.extension}`;
 	}
-	plugin.app.fileManager.renameFile(folderNote, newPath);
+	void plugin.app.fileManager.renameFile(folderNote, newPath);
 }
 
 // eslint-disable-next-line complexity -- one branch per kind of rename
@@ -317,8 +317,8 @@ async function renameFolderOnFileRename(
 		removeCSSClassFromFileExplorerEL(file.path, 'is-folder-note', false, plugin);
 		return;
 	} else if (newFolderName === oldFolder.name) {
-		addCSSClassToFileExplorerEl(oldFolder.path, 'has-folder-note', false, plugin);
-		addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
+		void addCSSClassToFileExplorerEl(oldFolder.path, 'has-folder-note', false, plugin);
+		void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
 		return;
 	}
 
@@ -343,7 +343,7 @@ async function renameFolderOnFileRename(
 		new Notice('A folder with the same name already exists');
 		return;
 	}
-	plugin.app.fileManager.renameFile(oldFolder, newFolderPath);
+	void plugin.app.fileManager.renameFile(oldFolder, newFolderPath);
 }
 
 function updateExcludedFolderPath(
@@ -394,8 +394,8 @@ function handleFolderNoteCreation(
 	newFolder: TAbstractFile,
 	plugin: FolderNotesPlugin,
 ): void {
-	addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
-	addCSSClassToFileExplorerEl(newFolder.path, 'has-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(newFolder.path, 'has-folder-note', false, plugin);
 }
 
 function handleFolderNoteRemoval(
@@ -417,9 +417,9 @@ function handleSameFolderRename(
 	oldFolder: TAbstractFile | null,
 	plugin: FolderNotesPlugin,
 ): void {
-	addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
 	removeCSSClassFromFileExplorerEL(oldFolder?.path, 'has-folder-note', false, plugin);
-	addCSSClassToFileExplorerEl(newFolder.path, 'has-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(newFolder.path, 'has-folder-note', false, plugin);
 }
 
 function shouldRenameFolderOnFileRename(

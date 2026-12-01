@@ -19,16 +19,16 @@ export async function handleCreate(file: TAbstractFile, plugin: FolderNotesPlugi
 	const folder = file.parent;
 	if (folder instanceof TFolder) {
 		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
+			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
 		} else {
 			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
 		}
 	}
 
 	if (file instanceof TFile) {
-		handleFileCreation(file, plugin);
+		void handleFileCreation(file, plugin);
 	} else if (file instanceof TFolder && plugin.settings.autoCreate) {
-		handleFolderCreation(file, plugin);
+		void handleFolderCreation(file, plugin);
 	}
 }
 
@@ -47,8 +47,8 @@ async function handleFileCreation(file: TFile, plugin: FolderNotesPlugin): Promi
 		const folderNote = getFolderNote(plugin, folder.path);
 
 		if (folderNote && folderNote.path === file.path) {
-			addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
-			addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
+			void addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
+			void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
 		} else {
 			await createFolderForFile(file, plugin);
 		}
@@ -67,7 +67,7 @@ async function createFolderForFile(file: TFile, plugin: FolderNotesPlugin): Prom
 	if (plugin.app.vault.getAbstractFileByPath(folderPath)) { return; }
 
 	const newFolder = await plugin.app.vault.createFolder(folderPath);
-	turnIntoFolderNote(plugin, file, newFolder);
+	void turnIntoFolderNote(plugin, file, newFolder);
 }
 
 async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin): Promise<void> {
@@ -76,7 +76,7 @@ async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin):
 	const attachmentFolderPath = plugin.app.vault.getConfig('attachmentFolderPath') as string;
 	const cleanAttachmentFolderPath = attachmentFolderPath?.replace('./', '') || '';
 	const attachmentsAreInRootFolder = attachmentFolderPath === './' || attachmentFolderPath === '';
-	addCSSClassToFileExplorerEl(folder.path, 'fn-empty-folder', false, plugin);
+	void addCSSClassToFileExplorerEl(folder.path, 'fn-empty-folder', false, plugin);
 
 	if (!plugin.settings.autoCreateForAttachmentFolder) {
 		if (!attachmentsAreInRootFolder && cleanAttachmentFolderPath === folder.name) return;
@@ -91,5 +91,5 @@ async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin):
 	if (folderNote) return;
 
 	void createFolderNote(plugin, folder.path, openFile, undefined, true);
-	addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
 }

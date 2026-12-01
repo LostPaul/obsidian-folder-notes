@@ -144,7 +144,7 @@ function renderFolderNoteName(tab: SettingsTab, setting: Setting): void {
 					plugin,
 					'Rename all existing folder notes',
 					'When you click on "Confirm" all existing folder notes will be renamed to the new folder note name.',
-					tab.renameFolderNotes,
+					() => tab.renameFolderNotes(),
 					[plugin.settings.oldFolderNoteName ?? '{{folder_name}}'],
 				).open();
 			}));
@@ -172,7 +172,7 @@ function renderSupportedFileTypes(tab: SettingsTab, setting: Setting): void {
 		return;
 	}
 	setting.addDropdown((dropdown) => {
-		missing.forEach((type) => dropdown.addOption(type, options[type]));
+		missing.forEach((type) => { dropdown.addOption(type, options[type]); });
 		dropdown.addOption('custom', 'Custom extension');
 		dropdown.addOption('+', '+');
 		dropdown.setValue('+');
@@ -218,7 +218,7 @@ function renderStorageLocation(tab: SettingsTab, setting: Setting): void {
 					plugin,
 					'Switch storage location',
 					'When you click on "Confirm" all folder notes will be moved to the new storage location.',
-					tab.switchStorageLocation,
+					(oldMethod) => tab.switchStorageLocation(oldMethod),
 					[oldStorageLocation],
 				).open();
 			}));
@@ -596,7 +596,7 @@ function excludedFoldersList(tab: SettingsTab): SettingDefinitionList {
 			searchable: false,
 			render: (setting: Setting): void => {
 				if (isPattern(folder)) {
-					renderExcludedPattern(tab, setting, folder as ExcludePattern);
+					renderExcludedPattern(tab, setting, folder);
 				} else {
 					renderExcludedFolder(tab, setting, folder);
 				}
@@ -607,7 +607,7 @@ function excludedFoldersList(tab: SettingsTab): SettingDefinitionList {
 			const folder = folders[index];
 			if (!folder) return;
 			const done = isPattern(folder)
-				? deletePattern(plugin, folder as ExcludePattern)
+				? deletePattern(plugin, folder)
 				: deleteExcludedFolder(plugin, folder);
 			void done.then(() => tab.refresh());
 		},

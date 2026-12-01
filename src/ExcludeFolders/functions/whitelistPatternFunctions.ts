@@ -70,22 +70,18 @@ export function getWhitelistedFolderByPattern(
 	plugin: FolderNotesPlugin,
 	folderName: string,
 ): WhitelistedPattern | undefined {
-	return (
-		plugin.settings.whitelistFolders
-			.filter((s) => s.type === 'pattern')
-			.find((pattern) => matchesPatternSpec(pattern.string, folderName))
-	) as WhitelistedPattern | undefined;
+	return plugin.settings.whitelistFolders
+		.filter((s) => s.type === 'pattern')
+		.find((pattern) => matchesPatternSpec(pattern.string, folderName));
 }
 
 export function getWhitelistedFoldersByPattern(
 	plugin: FolderNotesPlugin,
 	folderName: string,
 ): WhitelistedPattern[] {
-	return (
-		plugin.settings.whitelistFolders
-			.filter((s) => s.type === 'pattern')
-			.filter((pattern) => matchesPatternSpec(pattern.string, folderName))
-	) as WhitelistedPattern[];
+	return plugin.settings.whitelistFolders
+		.filter((s) => s.type === 'pattern')
+		.filter((pattern) => matchesPatternSpec(pattern.string, folderName));
 }
 
 export function addWhitelistedPatternListItem(
@@ -132,8 +128,8 @@ export function addWhitelistedPatternListItem(
 				if (oldPattern.type === 'pattern') {
 					updateWhitelistedPattern(
 						plugin,
-						oldPattern as WhitelistedPattern,
-						oldPattern as WhitelistedPattern,
+						oldPattern,
+						oldPattern,
 					);
 				} else {
 					updateWhitelistedFolder(plugin, oldPattern, oldPattern);
@@ -161,8 +157,8 @@ export function addWhitelistedPatternListItem(
 				if (oldPattern.type === 'pattern') {
 					updateWhitelistedPattern(
 						plugin,
-						oldPattern as WhitelistedPattern,
-						oldPattern as WhitelistedPattern,
+						oldPattern,
+						oldPattern,
 					);
 				} else {
 					updateWhitelistedFolder(plugin, oldPattern, oldPattern);

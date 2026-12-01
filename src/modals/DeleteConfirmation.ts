@@ -46,18 +46,18 @@ export default class DeleteConfirmationModal extends Modal {
 				} else {
 					plugin.settings.showDeleteConfirmation = true;
 				}
-				plugin.saveSettings();
+				void plugin.saveSettings();
 			});
 		} else {
 			const confirmButton = buttonContainer.createEl('button', {
 				text: 'Delete and don\'t ask again',
 				cls: 'mod-destructive',
 			});
-			confirmButton.addEventListener('click', async () => {
+			confirmButton.addEventListener('click', () => {
 				plugin.settings.showDeleteConfirmation = false;
-				plugin.saveSettings();
+				void plugin.saveSettings();
 				this.close();
-				deleteFolderNote(plugin, this.file, false);
+				void deleteFolderNote(plugin, this.file, false);
 			});
 		}
 
@@ -65,9 +65,9 @@ export default class DeleteConfirmationModal extends Modal {
 			text: 'Delete',
 			cls: 'mod-warning',
 		});
-		deleteButton.addEventListener('click', async () => {
+		deleteButton.addEventListener('click', () => {
 			this.close();
-			deleteFolderNote(plugin, this.file, false);
+			void deleteFolderNote(plugin, this.file, false);
 		});
 		deleteButton.focus();
 
@@ -75,7 +75,7 @@ export default class DeleteConfirmationModal extends Modal {
 			text: 'Cancel',
 			cls: 'mod-cancel',
 		});
-		cancelButton.addEventListener('click', async () => {
+		cancelButton.addEventListener('click', () => {
 			this.close();
 		});
 	}

@@ -35,7 +35,7 @@ export class FrontMatterTitlePluginHandler {
 		this.plugin = plugin;
 		this.app = plugin.app;
 
-		(async (): Promise<void> => {
+		void (async (): Promise<void> => {
 			this.deffer = getDefer(this.app);
 			if (this.deffer.isPluginReady()) {
 				this.api = this.deffer.getApi();
@@ -55,7 +55,7 @@ export class FrontMatterTitlePluginHandler {
 				const event: Listener<Events, 'manager:update'> = {
 					name: 'manager:update',
 					cb: (data): void => {
-						this.fmptUpdateFileName(data as unknown as UpdateData, true);
+						void this.fmptUpdateFileName(data as unknown as UpdateData, true);
 					},
 				};
 				// Keep ref to remove listener
@@ -93,12 +93,12 @@ export class FrontMatterTitlePluginHandler {
 		if (!folderNote) { return; }
 		if (folderNote !== file) { return; }
 		if (!actualData.pathOnly) {
-			this.plugin.changeFolderNameInExplorer(folder, newName);
+			void this.plugin.changeFolderNameInExplorer(folder, newName);
 		}
 
 		const { breadcrumb } = actualData;
 		if (breadcrumb) {
-			this.plugin.changeFolderNameInPath(folder, newName, breadcrumb);
+			void this.plugin.changeFolderNameInPath(folder, newName, breadcrumb);
 		}
 
 		if (isEvent) {
@@ -130,12 +130,12 @@ export class FrontMatterTitlePluginHandler {
 		if (!newName) return;
 
 		if (!actualData.pathOnly) {
-			this.plugin.changeFolderNameInExplorer(folder, newName);
+			void this.plugin.changeFolderNameInExplorer(folder, newName);
 		}
 
 		const { breadcrumb } = actualData;
 		if (breadcrumb) {
-			this.plugin.changeFolderNameInPath(folder, newName, breadcrumb);
+			void this.plugin.changeFolderNameInPath(folder, newName, breadcrumb);
 		}
 
 		folder.newName = newName;

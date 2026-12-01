@@ -12,7 +12,7 @@ export function handleDelete(file: TAbstractFile, plugin: FolderNotesPlugin): vo
 	const folder = plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(file.path));
 	if (folder instanceof TFolder) {
 		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
+			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
 		} else {
 			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
 		}
@@ -35,5 +35,5 @@ export function handleDelete(file: TAbstractFile, plugin: FolderNotesPlugin): vo
 	if (!folderNote) { return; }
 	removeCSSClassFromFileExplorerEL(folderNote.path, 'is-folder-note', false, plugin);
 	if (!plugin.settings.syncDelete) { return; }
-	deleteFolderNote(plugin, folderNote, false);
+	void deleteFolderNote(plugin, folderNote, false);
 }

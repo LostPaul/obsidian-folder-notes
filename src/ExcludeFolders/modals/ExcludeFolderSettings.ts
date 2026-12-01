@@ -63,7 +63,7 @@ export default class ExcludedFolderSettings extends Modal {
 					.setValue(this.excludedFolder.showFolderNote)
 					.onChange(async (value) => {
 						this.excludedFolder.showFolderNote = value;
-						updateCSSClassesForFolder(this.excludedFolder.path, this.plugin);
+						void updateCSSClassesForFolder(this.excludedFolder.path, this.plugin);
 						await this.plugin.saveSettings();
 						this.display();
 					}),

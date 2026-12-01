@@ -74,7 +74,7 @@ async function handleFolderNoteCreation(
 	if ((plugin.settings.altKey && event.altKey) ||
 		(usedCtrl && Keymap.isModEvent(event) === 'tab')) {
 		await createFolderNote(plugin, folderPath, true, undefined, true);
-		addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
+		void addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
 		removeCSSClassFromFileExplorerEL(folderPath, 'has-not-folder-note', false, plugin);
 		return true;
 	}
