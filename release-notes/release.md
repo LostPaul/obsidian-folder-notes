@@ -5,6 +5,9 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.28
+- Fixed the issues Obsidian's automated plugin review reported for 1.8.27
+
 ## 1.8.27
 - Fix for #93: no more freezing when moving or renaming large folders
 - Fix for #331: folder notes sometimes not opening on folder click
