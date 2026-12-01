@@ -1,5 +1,5 @@
 import {
-	Platform,
+	Platform, requireApiVersion,
 	type Setting, type SettingDefinitionItem, type SettingGroupItem,
 	type SettingDefinitionList, type SettingDefinitionPage,
 } from 'obsidian';
@@ -134,7 +134,7 @@ function renderFolderNoteName(tab: SettingsTab, setting: Setting): void {
 				if (value.trim() === '') return;
 				plugin.settings.folderNoteName = value;
 				await tab.save();
-				tab.refreshDomState();
+				if (requireApiVersion('1.13.0')) tab.refreshDomState();
 			}))
 		.addButton((button) => button
 			.setButtonText('Rename existing folder notes')

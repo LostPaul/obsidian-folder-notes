@@ -321,7 +321,7 @@ export class SettingsTab extends PluginSettingTab {
 			await this.save();
 		}
 		SETTING_EFFECTS[key]?.(this, value);
-		if (this.usesSettingDefinitions()) {
+		if (requireApiVersion('1.13.0')) {
 			this.refreshDomState();
 		}
 	}
@@ -336,12 +336,8 @@ export class SettingsTab extends PluginSettingTab {
 		this.plugin.updateOverviewView(this.plugin);
 	}
 
-	usesSettingDefinitions(): boolean {
-		return requireApiVersion('1.13.0');
-	}
-
 	refresh(): void {
-		if (this.usesSettingDefinitions()) {
+		if (requireApiVersion('1.13.0')) {
 			this.update();
 		} else {
 			this.display();
