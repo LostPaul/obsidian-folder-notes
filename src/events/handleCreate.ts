@@ -6,6 +6,7 @@ import {
 	getFolderNote,
 	turnIntoFolderNote,
 } from 'src/functions/folderNoteFunctions';
+import { isFolderNoteAutoCreateSuppressed } from 'src/functions/folderNoteAutoCreate';
 import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
 import {
 	removeCSSClassFromFileExplorerEL,
@@ -71,6 +72,8 @@ async function createFolderForFile(file: TFile, plugin: FolderNotesPlugin): Prom
 }
 
 async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin): Promise<void> {
+	if (isFolderNoteAutoCreateSuppressed(plugin, folder.path)) return;
+
 	let openFile = plugin.settings.autoCreateFocusFiles;
 
 	const attachmentFolderPath = plugin.app.vault.getConfig('attachmentFolderPath') as string;
