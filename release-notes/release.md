@@ -5,6 +5,11 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.29
+- Fixed the remaining issues Obsidian's automated plugin review reported for 1.8.28
+- New public API for other plugins: `plugin.api` with `getEnabledFolderNote` and `convertNoteToFolderNote` (#334, thanks @Moyf)
+- Removed `!important` from the styles; no visual change, except that the explorer-style folder overview again hides the collapse arrow of a folder that holds only its folder note
+
 ## 1.8.28
 - Fixed the issues Obsidian's automated plugin review reported for 1.8.27
 
