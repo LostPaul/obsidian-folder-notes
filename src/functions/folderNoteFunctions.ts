@@ -19,19 +19,19 @@ import {
 } from '../ExcludeFolders/functions/folderFunctions';
 import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
 import { getDefaultTemplate, openExcalidrawView } from './excalidraw';
-import { AskForExtensionModal } from 'src/modals/AskForExtension';
+import { AskForExtensionModal } from '../modals/AskForExtension';
 import {
 	addCSSClassToFileExplorerEl,
 	removeCSSClassFromFileExplorerEL,
 	removeActiveFolder,
 	setActiveFolder,
 	updateCSSClassesForFolderNote,
-} from 'src/functions/styleFunctions';
+} from './styleFunctions';
 import {
 	getFolderNameFromPathString,
 	getFolderPathFromString,
 	removeExtension,
-} from 'src/functions/utils';
+} from './utils';
 
 
 // eslint-disable-next-line complexity -- covers every file type and storage location

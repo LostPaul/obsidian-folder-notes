@@ -4,11 +4,11 @@ import {
 	getDetachedFolder,
 	getExcludedFolder,
 	addExcludedFolder,
-} from 'src/ExcludeFolders/functions/folderFunctions';
-import { getFolder, getFolderNote } from 'src/functions/folderNoteFunctions';
+} from '../ExcludeFolders/functions/folderFunctions';
+import { getFolder, getFolderNote } from './folderNoteFunctions';
 import { getFileExplorer } from './utils';
-import { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
-import type FolderOverviewPlugin from 'src/obsidian-folder-overview/src/main';
+import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
+import type FolderOverviewPlugin from '../obsidian-folder-overview/src/main';
 
 /**
  * @description Refreshes the CSS classes for all folder notes in the file explorer.

@@ -1,6 +1,6 @@
 import { Setting } from 'obsidian';
 import type { SettingsTab } from './SettingsTab';
-import { createOverviewSettings } from 'src/obsidian-folder-overview/src/settings';
+import { createOverviewSettings } from '../obsidian-folder-overview/src/settings';
 
 const CHANGED_SECTION_ARG = 10;
 

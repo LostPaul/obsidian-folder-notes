@@ -1,7 +1,7 @@
 import { Modal, Setting, type App } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
-import type { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
-import { updateCSSClassesForFolder } from 'src/functions/styleFunctions';
+import type { ExcludedFolder } from '../ExcludeFolder';
+import { updateCSSClassesForFolder } from '../../functions/styleFunctions';
 export default class ExcludedFolderSettings extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;

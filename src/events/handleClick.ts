@@ -1,11 +1,11 @@
 import { Keymap, Platform, type TFile } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
-import { openFolderNote, createFolderNote, getFolderNote } from 'src/functions/folderNoteFunctions';
-import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
+import type FolderNotesPlugin from '../main';
+import { openFolderNote, createFolderNote, getFolderNote } from '../functions/folderNoteFunctions';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
 	addCSSClassToFileExplorerEl,
 	removeCSSClassFromFileExplorerEL,
-} from 'src/functions/styleFunctions';
+} from '../functions/styleFunctions';
 
 
 

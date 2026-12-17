@@ -1,6 +1,6 @@
 import { FuzzySuggestModal, type TFile } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
-import { createFolderNote } from 'src/functions/folderNoteFunctions';
+import type FolderNotesPlugin from '../main';
+import { createFolderNote } from '../functions/folderNoteFunctions';
 export class AskForExtensionModal extends FuzzySuggestModal<string> {
 	plugin: FolderNotesPlugin;
 	extension: string;

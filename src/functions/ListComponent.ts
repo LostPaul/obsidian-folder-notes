@@ -1,4 +1,4 @@
-import { CustomEventEmitter } from 'src/events/EventEmitter';
+import { CustomEventEmitter } from '../events/EventEmitter';
 
 export class ListComponent {
 	emitter: CustomEventEmitter;

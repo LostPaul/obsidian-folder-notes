@@ -13,15 +13,15 @@ import { refreshAllFolderStyles } from '../functions/styleFunctions';
 import BackupWarningModal from './modals/BackupWarning';
 import RenameFolderNotesModal from './modals/RenameFns';
 import { FolderSuggest } from '../suggesters/FolderSuggester';
-import { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
-import { ExcludePattern } from 'src/ExcludeFolders/ExcludePattern';
+import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
+import { ExcludePattern } from '../ExcludeFolders/ExcludePattern';
 import {
 	addExcludedFolder, deleteExcludedFolder, updateExcludedFolder,
-} from 'src/ExcludeFolders/functions/folderFunctions';
-import { deletePattern, updatePattern } from 'src/ExcludeFolders/functions/patternFunctions';
-import ExcludedFolderSettings from 'src/ExcludeFolders/modals/ExcludeFolderSettings';
-import PatternSettings from 'src/ExcludeFolders/modals/PatternSettings';
-import WhitelistedFoldersSettings from 'src/ExcludeFolders/modals/WhitelistedFoldersSettings';
+} from '../ExcludeFolders/functions/folderFunctions';
+import { deletePattern, updatePattern } from '../ExcludeFolders/functions/patternFunctions';
+import ExcludedFolderSettings from '../ExcludeFolders/modals/ExcludeFolderSettings';
+import PatternSettings from '../ExcludeFolders/modals/PatternSettings';
+import WhitelistedFoldersSettings from '../ExcludeFolders/modals/WhitelistedFoldersSettings';
 import { overviewDefaultsItems } from './OverviewDefinitions';
 
 const MAX_FILE_EXPLORER_REVEAL_MARGIN = 10;

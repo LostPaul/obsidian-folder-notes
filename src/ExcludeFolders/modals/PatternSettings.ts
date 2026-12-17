@@ -1,7 +1,7 @@
 import { Modal, Setting, type App } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
-import type { ExcludePattern } from 'src/ExcludeFolders/ExcludePattern';
-import { refreshAllFolderStyles } from 'src/functions/styleFunctions';
+import type { ExcludePattern } from '../ExcludePattern';
+import { refreshAllFolderStyles } from '../../functions/styleFunctions';
 
 export default class PatternSettings extends Modal {
 	plugin: FolderNotesPlugin;

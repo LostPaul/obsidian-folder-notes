@@ -1,8 +1,8 @@
 import { Modal, Setting, TFolder, Notice, type App, type ButtonComponent } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
-import { createFolderNote, getFolderNote } from 'src/functions/folderNoteFunctions';
-import { getTemplatePlugins } from 'src/template';
-import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
+import { createFolderNote, getFolderNote } from '../../functions/folderNoteFunctions';
+import { getTemplatePlugins } from '../../template';
+import { getExcludedFolder } from '../../ExcludeFolders/functions/folderFunctions';
 export default class ConfirmationModal extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
