@@ -69,11 +69,7 @@ export async function createFolderNote(
 
 	if (plugin.settings.storageLocation === 'parentFolder') {
 		const parentFolderPath = getFolderPathFromString(folderPath);
-		if (parentFolderPath.trim() === '') {
-			path = `${fileName}${folderNoteType}`;
-		} else {
-			path = `${parentFolderPath}/${fileName}${folderNoteType}`;
-		}
+		path = buildFullPath({ path: parentFolderPath }, fileName + folderNoteType);
 	} else if (plugin.settings.storageLocation === 'vaultFolder') {
 		path = `${fileName}${folderNoteType}`;
 	} else {
@@ -93,7 +89,7 @@ export async function createFolderNote(
 			plugin, folderNoteType, openFile, leaf, folderNote, path, extension,
 		);
 	} else {
-		await plugin.app.fileManager.renameFile(folderNote, path);
+		if (folderNote.path !== path) await plugin.app.fileManager.renameFile(folderNote, path);
 	}
 
 	if (openFile) {
@@ -628,7 +624,7 @@ function adjustFolderPathForStorage(
 }
 
 function buildFullPath(folder: { path: string }, fileName: string): string {
-	return folder.path === '/' ? fileName : `${folder.path}/${fileName}`;
+	return folder.path === '' || folder.path === '/' ? fileName : `${folder.path}/${fileName}`;
 }
 
 function normalizeFolderNoteType(type: string): string {
