@@ -66,6 +66,12 @@ jobs:
           git commit -m "Update manifest.json to version $VERSION" || echo "No changes to commit"
           git push origin main
 
+      # The release's manifest.json must match the tagged commit, so point the tag at the commit that carries the new version
+      - name: Move the tag to the manifest commit
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/}
+          git tag -f "$VERSION"
+          git push -f origin "refs/tags/$VERSION"
 
       - name: Ensure HEAD is at updated main commit
         run: |
