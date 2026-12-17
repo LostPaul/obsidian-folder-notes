@@ -340,7 +340,7 @@ export default class FolderNotesPlugin extends Plugin {
 		const folderNoteOf = (folder: TFolder): TFile | null | undefined =>
 			getFolderNote(this, folder.path);
 		clipboardProto.handleDragOver = function (evt: DragEvent, ...args: unknown[]): void {
-			const { dragManager } = (this as ClipboardManagerLike).app;
+			const { dragManager } = this.app;
 			const draggable = dragManager?.draggable;
 
 			if (draggable?.file instanceof TFolder) {
@@ -357,7 +357,7 @@ export default class FolderNotesPlugin extends Plugin {
 		};
 
 		clipboardProto.handleDrop = function (evt: DragEvent, ...args: unknown[]): void {
-			const { dragManager } = (this as ClipboardManagerLike).app;
+			const { dragManager } = this.app;
 			const draggable = dragManager?.draggable;
 
 			if (draggable?.file instanceof TFolder) {
@@ -574,7 +574,11 @@ export default class FolderNotesPlugin extends Plugin {
 		}
 
 		if (!leaf) return;
-		void workspace.revealLeaf(leaf);
+		if (requireApiVersion('1.7.2')) {
+			await workspace.revealLeaf(leaf);
+		} else {
+			workspace.setActiveLeaf(leaf, { focus: true });
+		}
 	}
 
 	updateOverviewView: typeof updateOverviewView = updateOverviewView;
