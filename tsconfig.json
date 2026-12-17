@@ -1,7 +1,5 @@
 {
   "compilerOptions": {
-    "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
     "inlineSourceMap": true,
     "inlineSources": true,
     "module": "node16",
@@ -19,10 +17,7 @@
       "ES6",
       "ES7",
       "ES2021"
-    ],
-    "paths": {
-      "@app/*": ["./src/*"]
-    }
+    ]
   },
   "include": [
     "**/*.ts"

@@ -1,6 +1,6 @@
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../main';
 import { EditableFileView, TFolder, type App } from 'obsidian';
-import { getFolder, getFolderNote } from 'src/functions/folderNoteFunctions';
+import { getFolder, getFolderNote } from '../functions/folderNoteFunctions';
 export class TabManager {
 	plugin: FolderNotesPlugin;
 	app: App;

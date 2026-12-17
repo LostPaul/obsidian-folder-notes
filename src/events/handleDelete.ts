@@ -1,12 +1,12 @@
 import { TFolder, TFile, type TAbstractFile } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
-import { getFolderNote, getFolder, deleteFolderNote } from 'src/functions/folderNoteFunctions';
+import type FolderNotesPlugin from '../main';
+import { getFolderNote, getFolder, deleteFolderNote } from '../functions/folderNoteFunctions';
 import {
 	removeCSSClassFromFileExplorerEL,
 	addCSSClassToFileExplorerEl,
 	hideFolderNoteInFileExplorer,
-} from 'src/functions/styleFunctions';
-import { getFolderPathFromString } from 'src/functions/utils';
+} from '../functions/styleFunctions';
+import { getFolderPathFromString } from '../functions/utils';
 
 export function handleDelete(file: TAbstractFile, plugin: FolderNotesPlugin): void {
 	const folder = plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(file.path));

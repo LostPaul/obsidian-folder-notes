@@ -3,8 +3,8 @@ import {
 	type App, type SettingDefinitionItem,
 } from 'obsidian';
 import type FolderNotesPlugin from '../main';
-import type { ExcludePattern } from 'src/ExcludeFolders/ExcludePattern';
-import type { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
+import type { ExcludePattern } from '../ExcludeFolders/ExcludePattern';
+import type { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
 import { extractFolderName, getFolderNote } from '../functions/folderNoteFunctions';
 import type { defaultOverviewSettings } from '../obsidian-folder-overview/src/FolderOverview';
 import { renderGeneral } from './GeneralSettings';
@@ -13,8 +13,8 @@ import { renderPath } from './PathSettings';
 import { renderFolderOverview } from './FolderOverviewSettings';
 import { renderExcludeFolders } from './ExcludedFoldersSettings';
 import { getFolderPathFromString } from '../functions/utils';
-import type { WhitelistedFolder } from 'src/ExcludeFolders/WhitelistFolder';
-import type { WhitelistedPattern } from 'src/ExcludeFolders/WhitelistPattern';
+import type { WhitelistedFolder } from '../ExcludeFolders/WhitelistFolder';
+import type { WhitelistedPattern } from '../ExcludeFolders/WhitelistPattern';
 import { generateId } from '../functions/generateId';
 import { getFolderNotesSettingDefinitions, SETTING_EFFECTS } from './SettingDefinitions';
 

@@ -8,7 +8,7 @@ import {
 	type TAbstractFile,
 } from 'obsidian';
 import type FolderNotesPlugin from '../main';
-import { turnIntoFolderNote } from 'src/functions/folderNoteFunctions';
+import { turnIntoFolderNote } from '../functions/folderNoteFunctions';
 export default class ExistingFolderNoteModal extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;

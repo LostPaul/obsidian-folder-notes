@@ -1,5 +1,5 @@
 import { TFile, TFolder, Notice, type TAbstractFile } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../main';
 import {
 	extractFolderName, getFolderNote, getFolderNoteFolder,
 } from '../functions/folderNoteFunctions';
@@ -7,17 +7,17 @@ import {
 	getExcludedFolder, addExcludedFolder,
 	updateExcludedFolder, deleteExcludedFolder, getDetachedFolder,
 } from '../ExcludeFolders/functions/folderFunctions';
-import { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
+import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
 import {
 	removeCSSClassFromFileExplorerEL, addCSSClassToFileExplorerEl,
 	markFileAsFolderNote, unmarkFileAsFolderNote,
 	unmarkFolderAsFolderNote, markFolderWithFolderNoteClasses,
 	hideFolderNoteInFileExplorer, removeActiveFolder, setActiveFolder,
 	updateCSSClassesForFolder,
-} from 'src/functions/styleFunctions';
+} from '../functions/styleFunctions';
 import {
 	getFolderPathFromString, removeExtension, getFileNameFromPathString,
-} from 'src/functions/utils';
+} from '../functions/utils';
 
 export function handleRename(
 	file: TAbstractFile,

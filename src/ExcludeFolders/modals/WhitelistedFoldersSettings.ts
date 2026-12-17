@@ -1,5 +1,5 @@
 import { Modal, Setting, type App } from 'obsidian';
-import type { SettingsTab } from 'src/settings/SettingsTab';
+import type { SettingsTab } from '../../settings/SettingsTab';
 import type FolderNotesPlugin from '../../main';
 import { WhitelistedFolder } from '../WhitelistFolder';
 import {

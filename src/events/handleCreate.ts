@@ -1,18 +1,18 @@
 import { TFolder, TFile, type TAbstractFile } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../main';
 import {
 	createFolderNote,
 	getFolder,
 	getFolderNote,
 	turnIntoFolderNote,
-} from 'src/functions/folderNoteFunctions';
-import { isFolderNoteAutoCreateSuppressed } from 'src/functions/folderNoteAutoCreate';
-import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
+} from '../functions/folderNoteFunctions';
+import { isFolderNoteAutoCreateSuppressed } from '../functions/folderNoteAutoCreate';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
 	removeCSSClassFromFileExplorerEL,
 	addCSSClassToFileExplorerEl,
-} from 'src/functions/styleFunctions';
-import { isFileInAttachmentFolder } from '@app/functions/utils';
+} from '../functions/styleFunctions';
+import { isFileInAttachmentFolder } from '../functions/utils';
 
 export async function handleCreate(file: TAbstractFile, plugin: FolderNotesPlugin): Promise<void> {
 	if (!plugin.app.workspace.layoutReady) return;

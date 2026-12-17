@@ -1,9 +1,9 @@
 import { Keymap, Platform } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
-import { getFolderNote, getFolderNoteFolder } from 'src/functions/folderNoteFunctions';
+import type FolderNotesPlugin from '../main';
+import { getFolderNote, getFolderNoteFolder } from '../functions/folderNoteFunctions';
 import { handleViewHeaderClick } from './handleClick';
-import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
-import { updateCSSClassesForFolder } from 'src/functions/styleFunctions';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
+import { updateCSSClassesForFolder } from '../functions/styleFunctions';
 
 let fileExplorerMutationObserver: MutationObserver | null = null;
 

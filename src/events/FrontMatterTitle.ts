@@ -1,4 +1,4 @@
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../main';
 import {
 	type Listener,
 	type Events,
@@ -9,7 +9,7 @@ import {
 	getDefer,
 } from 'front-matter-plugin-api-provider';
 import { type App, TFile, TFolder } from 'obsidian';
-import { getFolder, getFolderNote } from 'src/functions/folderNoteFunctions';
+import { getFolder, getFolderNote } from '../functions/folderNoteFunctions';
 
 interface UpdateData {
 	id: string;

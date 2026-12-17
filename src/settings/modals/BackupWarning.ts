@@ -1,5 +1,5 @@
 import { Modal, ButtonComponent } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../../main';
 
 export default class BackupWarningModal extends Modal {
 	plugin: FolderNotesPlugin;
