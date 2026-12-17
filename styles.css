@@ -14,17 +14,19 @@
     display: flex;
 }
 
+/* The overview file titles also carry the core rule .tree-item-self.is-clickable, which sets the default cursor. */
 .pointer-cursor,
+.tree-item-self.is-clickable.pointer-cursor,
 .has-folder-note .nav-folder-title-content:hover,
 .has-folder-note.view-header-breadcrumb:hover,
 .nav-folder-collapse-indicator:hover,
 .fn-delete-confirmation-modal-buttons span:hover,
 .fn-delete-confirmation-modal-buttons input:hover {
-    cursor: pointer !important;
+    cursor: pointer;
 }
 
 .hide-folder-note :not(.show-folder-note-in-explorer):not(.fn-has-attachment-folder).only-has-folder-note .nav-folder-children {
-    display: none !important;
+    display: none;
 }
 
 
@@ -49,27 +51,38 @@ body:not(.disable-folder-highlight) .tree-item-self.fn-is-active {
    ========================================================================== */
 
 .fn-excluded-folder-heading {
-    margin-top: 0 !important;
+    margin-top: 0;
     border-top: 1px solid var(--background-modifier-border);
 }
 
+/*
+ * In a modal, the core rule .modal:not(.mod-settings) .setting-item:not(.setting-item-heading)
+ * sets the padding and the top border; in the settings tab, themes such as ITS do it through
+ * .vertical-tab-content .setting-item.
+ */
 .add-exclude-folder-item,
-.fn-exclude-folder-list {
-    padding-bottom: 0 !important;
+.fn-exclude-folder-list,
+.vertical-tab-content .setting-item.add-exclude-folder-item,
+.vertical-tab-content .setting-item.fn-exclude-folder-list,
+.modal:not(.mod-settings) .setting-item.add-exclude-folder-item:not(.setting-item-heading),
+.modal:not(.mod-settings) .setting-item.fn-exclude-folder-list:not(.setting-item-heading) {
+    padding-bottom: 0;
 }
 
-.fn-exclude-folder-list.setting-item {
-    border-top: 0 !important;
-    border-bottom: 0 !important;
+.fn-exclude-folder-list.setting-item,
+.vertical-tab-content .setting-item.fn-exclude-folder-list,
+.modal:not(.mod-settings) .setting-item.fn-exclude-folder-list:not(.setting-item-heading) {
+    border-top: 0;
+    border-bottom: 0;
 }
 
 .fn-exclude-folder-list .setting-item-control {
     display: flex;
-    justify-content: flex-start !important;
+    justify-content: flex-start;
 }
 
 .fn-exclude-folder-list .setting-item-info {
-    display: none !important;
+    display: none;
 }
 
 .fn-exclude-folder-list .search-input-container {
@@ -91,9 +104,10 @@ body:not(.disable-folder-highlight) .tree-item-self.fn-is-active {
     padding-bottom: 0;
 }
 
-.fn-confirmation-modal .setting-item {
-    border-top: 0 !important;
-    padding-top: 0 !important;
+/* Beats the core rule .modal:not(.mod-settings) .setting-item:not(.setting-item-heading). */
+.modal.fn-confirmation-modal:not(.mod-settings) .setting-item:not(.setting-item-heading) {
+    border-top: 0;
+    padding-top: 0;
 }
 
 :not(.is-phone) .fn-confirmation-modal-button {
@@ -133,21 +147,24 @@ body:not(.disable-folder-highlight) .tree-item-self.fn-is-active {
     display: none;
 }
 
-.cm-line:has(.fv-link-list-item),
+/*
+ * The editor lines must beat the core rule .markdown-source-view.mod-cm6 .cm-content > *.
+ * :has() hides the lines of a hidden link list: CodeMirror gives a line no class of its own.
+ */
+.markdown-source-view.mod-cm6 .cm-content > .cm-line:has(.fv-link-list-item),
+.markdown-source-view.mod-cm6 .cm-content > .cm-line:has(.fv-link-list-start),
+.markdown-source-view.mod-cm6 .cm-content > .cm-line:has(.fv-link-list-end),
+.markdown-source-view.mod-cm6 .cm-content > .fv-hide-overview,
 li:has(.fv-link-list-item),
 .el-ul:has(.fv-link-list-item),
-.cm-line:has(.fv-link-list-start),
-.cm-line:has(.fv-link-list-end),
 .fv-hide-overview {
-    display: none !important;
+    display: none;
 }
 
-
-.folder-overview-list {
-    margin-top: 0 !important;
-    margin-bottom: 0 !important;
-    padding-bottom: 1.200 !important;
-    padding-top: 1.200 !important;
+/* Beats the core rule .markdown-rendered ul. */
+.folder-overview .folder-overview-list {
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 .folder-overview-list-item {
@@ -158,8 +175,10 @@ li:has(.fv-link-list-item),
     color: var(--text-faint);
 }
 
-.folder-list::marker {
-    color: var(--text-normal) !important;
+/* Beats themes that hide list markers, such as ITS (body:not(.list-default-bullet) ul > li:not(.task-list-item)::marker). */
+.folder-list::marker,
+.folder-overview .folder-overview-list.folder-list::marker {
+    color: var(--text-normal);
 }
 
 .folder-overview-grid {
@@ -182,7 +201,7 @@ li:has(.fv-link-list-item),
 }
 
 .folder-overview-grid-item-article a {
-    text-decoration: none !important;
+    text-decoration: none;
 }
 
 .folder-overview-grid-item-article h1 {
@@ -205,16 +224,12 @@ li:has(.fv-link-list-item),
    ========================================================================== */
 
 .folder-note-underline .has-folder-note .nav-folder-title-content {
-    text-decoration-line: underline;
-    text-decoration-color: var(--text-faint);
-    text-decoration-thickness: 2px;
+    text-decoration: underline var(--text-faint) 2px;
     text-underline-offset: 1px;
 }
 
 .folder-note-underline-path .has-folder-note.view-header-breadcrumb {
-    text-decoration-line: underline;
-    text-decoration-color: var(--text-faint);
-    text-decoration-thickness: 1px;
+    text-decoration: underline var(--text-faint) 1px;
     text-underline-offset: 2px;
 }
 
@@ -235,8 +250,13 @@ li:has(.fv-link-list-item),
 
 /* Collapse Icon Handling */
 
-.fn-folder-overview-collapse-icon {
-    display: block !important;
+/*
+ * The overview folder arrows show even under themes that hide the file explorer
+ * arrows, such as ITS (body:not(.folder-arrow-display) .nav-folder .tree-item-icon.collapse-icon).
+ * A folder holding only its folder note keeps its arrow hidden (fn-has-no-files).
+ */
+.folder-overview .nav-folder > .nav-folder-title:not(.fn-has-no-files) > .fn-folder-overview-collapse-icon {
+    display: block;
 }
 
 .fn-has-no-files .collapse-icon,
