@@ -630,7 +630,7 @@ export default class FolderNotesPlugin extends Plugin {
 	async changeFolderNameInExplorer(
 		folder: TFolder,
 		newName: string | null | undefined,
-		waitForCreate = false,
+		canRetry?: () => boolean,
 		count = 0,
 	): Promise<void> {
 		const MAX_RETRY_COUNT = 5;
@@ -638,9 +638,11 @@ export default class FolderNotesPlugin extends Plugin {
 		if (!newName) newName = folder.name;
 		let fileExplorerItem = getFileExplorerElement(folder.path, this);
 		if (!fileExplorerItem) {
-			if (waitForCreate && count < MAX_RETRY_COUNT) {
+			if (canRetry?.() && count < MAX_RETRY_COUNT) {
 				await new Promise<void>((resolve) => window.setTimeout(resolve, RETRY_DELAY_MS));
-				void this.changeFolderNameInExplorer(folder, newName, waitForCreate, count + 1);
+				if (canRetry()) {
+					void this.changeFolderNameInExplorer(folder, newName, canRetry, count + 1);
+				}
 				return;
 			}
 			return;
@@ -649,10 +651,17 @@ export default class FolderNotesPlugin extends Plugin {
 		fileExplorerItem = fileExplorerItem?.querySelector('div.nav-folder-title-content');
 		if (!fileExplorerItem) { return; }
 		if (this.settings.frontMatterTitle.explorer && this.settings.frontMatterTitle.enabled) {
-			(fileExplorerItem).innerText = newName;
+			// Skip redundant writes: the file explorer mutation observer re-applies
+			// folder names when Obsidian rewrites the title text, and writing the
+			// same value again would trigger the observer once more.
+			if (fileExplorerItem.innerText !== newName) {
+				(fileExplorerItem).innerText = newName;
+			}
 			(fileExplorerItem).setAttribute('old-name', folder.name);
 		} else {
-			(fileExplorerItem).innerText = folder.name;
+			if (fileExplorerItem.innerText !== folder.name) {
+				(fileExplorerItem).innerText = folder.name;
+			}
 			(fileExplorerItem).removeAttribute('old-name');
 		}
 	}
