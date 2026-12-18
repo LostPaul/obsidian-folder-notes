@@ -1,15 +1,15 @@
 import {
 	addExcludeFolderListItem,
 	addExcludedFolder,
-} from 'src/ExcludeFolders/functions/folderFunctions';
-import { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
-import { addExcludePatternListItem } from 'src/ExcludeFolders/functions/patternFunctions';
+} from '../ExcludeFolders/functions/folderFunctions';
+import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
+import { addExcludePatternListItem } from '../ExcludeFolders/functions/patternFunctions';
 import { Setting } from 'obsidian';
 import type { SettingsTab } from './SettingsTab';
-import ExcludedFolderSettings from 'src/ExcludeFolders/modals/ExcludeFolderSettings';
-import PatternSettings from 'src/ExcludeFolders/modals/PatternSettings';
-import WhitelistedFoldersSettings from 'src/ExcludeFolders/modals/WhitelistedFoldersSettings';
-// import ExcludedFoldersWhitelist from 'src/ExcludeFolders/modals/WhitelistModal';
+import ExcludedFolderSettings from '../ExcludeFolders/modals/ExcludeFolderSettings';
+import PatternSettings from '../ExcludeFolders/modals/PatternSettings';
+import WhitelistedFoldersSettings from '../ExcludeFolders/modals/WhitelistedFoldersSettings';
+// import ExcludedFoldersWhitelist from '../ExcludeFolders/modals/WhitelistModal';
 
 export async function renderExcludeFolders(settingsTab: SettingsTab): Promise<void> {
 	const containerEl = settingsTab.settingsPage;
@@ -17,7 +17,7 @@ export async function renderExcludeFolders(settingsTab: SettingsTab): Promise<vo
 		.setHeading()
 		.setClass('fn-excluded-folder-heading')
 		.setName('Manage excluded folders');
-	const desc3 = document.createDocumentFragment();
+	const desc3 = createFragment();
 	desc3.append(
 		'Add {regex} at the beginning of the folder name to use a regex pattern.',
 		desc3.createEl('br'),

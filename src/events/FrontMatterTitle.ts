@@ -1,4 +1,4 @@
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../main';
 import {
 	type Listener,
 	type Events,
@@ -10,7 +10,7 @@ import {
 	getDefer,
 } from 'front-matter-plugin-api-provider';
 import { type App, TFile, TFolder } from 'obsidian';
-import { getFolder, getFolderNote } from 'src/functions/folderNoteFunctions';
+import { getFolder, getFolderNote } from '../functions/folderNoteFunctions';
 
 interface UpdateData {
 	id: string;
@@ -22,6 +22,19 @@ interface UpdateData {
 
 interface WrappedUpdateData {
 	data: UpdateData;
+}
+
+const EXPLORER_READY_TIMEOUT_MS = 10_000;
+const EXPLORER_READY_POLL_MS = 250;
+const TITLE_DELAYED_RETRY_COUNT = 3;
+const TITLE_RETRY_DELAY_MS = 400;
+
+function unpackUpdate(data: UpdateData | WrappedUpdateData): UpdateData {
+	return 'data' in data ? data.data : data;
+}
+
+function delay(milliseconds: number): Promise<void> {
+	return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
 export class FrontMatterTitlePluginHandler {
@@ -40,6 +53,8 @@ export class FrontMatterTitlePluginHandler {
 	 * instead of being silently dropped.
 	 */
 	ready: Promise<void>;
+	private disposed = false;
+	private fileUpdates = new WeakMap<TFolder, object>();
 	constructor(plugin: FolderNotesPlugin) {
 		this.plugin = plugin;
 		this.app = plugin.app;
@@ -59,6 +74,7 @@ export class FrontMatterTitlePluginHandler {
 			}
 			return;
 		}
+		if (this.disposed) return;
 		if (this.plugin.settings.frontMatterTitle.enabled) {
 			const dispatcher = this.api?.getEventDispatcher();
 			if (dispatcher) {
@@ -67,7 +83,7 @@ export class FrontMatterTitlePluginHandler {
 			const event: Listener<Events, 'manager:update'> = {
 				name: 'manager:update',
 				cb: (data): void => {
-					this.fmptUpdateFileName(data as unknown as UpdateData, true);
+					void this.fmptUpdateFileName(data as unknown as UpdateData, true);
 				},
 			};
 			// Keep ref to remove listener
@@ -89,7 +105,7 @@ export class FrontMatterTitlePluginHandler {
 		} catch (error) {
 			console.warn('[FolderNotes] Failed to await Front Matter Title features', error);
 		}
-		if (this.plugin.settings.frontMatterTitle.enabled) {
+		if (!this.disposed && this.plugin.settings.frontMatterTitle.enabled) {
 			// The Front Matter Title plugin processes every file during its own
 			// startup, before the listener above gets registered, so those
 			// manager:update events are lost. Replay all files once the File
@@ -100,131 +116,137 @@ export class FrontMatterTitlePluginHandler {
 	}
 
 	deleteEvent(): void {
+		this.disposed = true;
 		if (this.eventRef && this.dispatcher) {
 			this.dispatcher.removeListener(this.eventRef);
 		}
+		this.eventRef = null;
+		this.dispatcher = null;
 	}
-	async fmptUpdateFileName(data: UpdateData, isEvent: boolean): Promise<void> {
+
+	async fmptUpdateFileName(data: UpdateData | WrappedUpdateData, isEvent: boolean): Promise<void> {
+		// The settings handler resets displayed names before disposing this instance.
+		if (this.disposed) return;
+		const actualData = unpackUpdate(data);
+		if (!this.plugin.settings.frontMatterTitle.enabled) {
+			const match = this.findFolderNote(actualData.path);
+			if (match) this.applyFolderTitle(match.folder, null, actualData, isEvent);
+			return;
+		}
+
 		await this.ready;
-		const hasNestedData = 'data' in (data as unknown as Record<string, unknown>);
-		const actualData: UpdateData = hasNestedData
-			? (data as unknown as WrappedUpdateData).data
-			: data;
-		const file = this.app.vault.getAbstractFileByPath(actualData.path);
-		if (!(file instanceof TFile)) { return; }
+		if (this.disposed || !this.plugin.settings.frontMatterTitle.enabled || !this.api) return;
+		const match = this.findFolderNote(actualData.path);
+		if (!match) return;
 
-		const resolver = this.api?.getResolverFactory()?.createResolver('#feature-id#');
-		let newName: string | null | undefined = resolver?.resolve(file?.path ?? '');
+		const { folder, file } = match;
+		const update = {};
+		this.fileUpdates.set(folder, update);
+		let newName = this.resolveTitle(file.path);
+		if (this.shouldRetryMissingTitle(folder, newName, actualData)) {
+			newName = await this.resolveWithRetry(file.path, () => this.fileUpdates.get(folder) === update);
+			if (!this.isCurrentFileUpdate(file, folder, update)) return;
+		}
+		this.applyFolderTitle(folder, newName, actualData, isEvent);
+	}
+
+	private findFolderNote(path: string): { folder: TFolder; file: TFile } | null {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) return null;
 		const folder = getFolder(this.plugin, file);
-		if (!(folder instanceof TFolder)) { return; }
+		if (!(folder instanceof TFolder)) return null;
+		return getFolderNote(this.plugin, folder.path) === file ? { folder, file } : null;
+	}
 
-		const folderNote = getFolderNote(this.plugin, folder.path);
-		if (!folderNote) { return; }
-		if (folderNote !== file) { return; }
-		if (!newName && folder.newName && !actualData.pathOnly) {
-			// The folder currently shows a resolved title, so this update is
-			// about to reset it to the original name. A single failed resolve
-			// can be transient (e.g. while the Front Matter Title plugin is
-			// rebuilding its cache), and nothing re-triggers this update
-			// afterwards, which would leave the folder stuck at its original
-			// name. Retry briefly before accepting the reset.
-			newName = await this.resolveWithRetry(file.path);
-		}
-		if (!actualData.pathOnly) {
-			this.plugin.changeFolderNameInExplorer(folder, newName, true);
-		}
+	private isCurrentFileUpdate(file: TFile, folder: TFolder, update: object): boolean {
+		return !this.disposed &&
+			this.plugin.settings.frontMatterTitle.enabled &&
+			this.fileUpdates.get(folder) === update &&
+			this.app.vault.getAbstractFileByPath(folder.path) === folder &&
+			getFolderNote(this.plugin, folder.path) === file;
+	}
 
-		const { breadcrumb } = actualData;
-		if (breadcrumb) {
-			this.plugin.changeFolderNameInPath(folder, newName, breadcrumb);
-		}
+	private shouldRetryMissingTitle(folder: TFolder, title: string | null, data: UpdateData): boolean {
+		return !title && Boolean(folder.newName) && !data.pathOnly;
+	}
 
-		if (isEvent) {
-			this.plugin.updateAllBreadcrumbs();
-		}
-
-		if (newName) {
-			folder.newName = newName;
+	private applyFolderTitle(
+		folder: TFolder,
+		title: string | null,
+		data: UpdateData,
+		isEvent: boolean,
+	): void {
+		folder.newName = title;
+		if (title) {
 			this.modifiedFolders.set(folder.path, folder);
 		} else {
-			folder.newName = null;
 			this.modifiedFolders.delete(folder.path);
 		}
-
+		if (!data.pathOnly) {
+			const canRetry = (): boolean => !this.disposed && folder.newName === title;
+			void this.plugin.changeFolderNameInExplorer(folder, title, canRetry);
+		}
+		if (data.breadcrumb) {
+			void this.plugin.changeFolderNameInPath(folder, title, data.breadcrumb);
+		}
+		if (isEvent) this.plugin.updateAllBreadcrumbs();
 	}
 
-	async fmptUpdateFolderName(data: UpdateData, _replacePath: boolean): Promise<void> {
+	async fmptUpdateFolderName(data: UpdateData | WrappedUpdateData, _replacePath: boolean): Promise<void> {
 		await this.ready;
-		const hasNestedData = 'data' in (data as unknown as Record<string, unknown>);
-		const actualData: UpdateData = hasNestedData
-			? (data as unknown as WrappedUpdateData).data
-			: data;
+		if (this.disposed || !this.plugin.settings.frontMatterTitle.enabled) return;
+		const actualData = unpackUpdate(data);
 		const folder = this.app.vault.getAbstractFileByPath(actualData.path);
-		if (!(folder instanceof TFolder)) { return; }
+		if (!(folder instanceof TFolder)) return;
 		const folderNote = getFolderNote(this.plugin, folder.path);
-		if (!folderNote) { return; }
+		if (!folderNote) return;
 
-		const resolver = this.api?.getResolverFactory()?.createResolver('#feature-id#');
-		const newName = resolver?.resolve(folderNote?.path ?? '');
+		const newName = this.resolveTitle(folderNote.path);
 		if (!newName) return;
-
-		if (!actualData.pathOnly) {
-			this.plugin.changeFolderNameInExplorer(folder, newName, true);
-		}
-
-		const { breadcrumb } = actualData;
-		if (breadcrumb) {
-			this.plugin.changeFolderNameInPath(folder, newName, breadcrumb);
-		}
-
-		folder.newName = newName;
-		this.modifiedFolders.set(folder.path, folder);
+		if (!actualData.pathOnly) this.fileUpdates.delete(folder);
+		this.applyFolderTitle(folder, newName, actualData, false);
 	}
 
-	/**
-	 * Replays the Front Matter Title update for every file in the vault.
-	 *
-	 * Used to catch up on updates that were dispatched before the event
-	 * listener was registered (e.g. while the Front Matter Title plugin was
-	 * still starting up) and after this plugin was reloaded while the File
-	 * Explorer kept its already-initialized folder elements.
-	 */
+	/** Catch up on startup updates sent before the listener was installed. */
 	async updateAllFolderNames(): Promise<void> {
 		await this.waitForFileExplorer();
-		await Promise.all(
-			this.plugin.app.vault.getFiles().map((file) =>
-				this.fmptUpdateFileName({ id: '', result: false, path: file.path, pathOnly: false }, false),
-			),
-		);
-		this.plugin.updateAllBreadcrumbs();
+		if (this.disposed || !this.plugin.settings.frontMatterTitle.enabled || !this.api) return;
+		const paths = this.getFolderNotePaths();
+		await Promise.all([...paths].map((path) =>
+			this.fmptUpdateFileName({ id: '', result: false, path, pathOnly: false }, false),
+		));
+		if (!this.disposed && this.plugin.settings.frontMatterTitle.enabled) {
+			this.plugin.updateAllBreadcrumbs();
+		}
 	}
 
-	private async waitForFileExplorer(timeoutMs = 10000): Promise<void> {
-		const POLLING_DELAY_MS = 250;
-		const deadline = Date.now() + timeoutMs;
-		while (!activeDocument.querySelector('.nav-folder-title')) {
+	private getFolderNotePaths(): Set<string> {
+		const paths = new Set<string>();
+		for (const folder of this.app.vault.getAllFolders()) {
+			const note = getFolderNote(this.plugin, folder.path);
+			if (note) paths.add(note.path);
+		}
+		return paths;
+	}
+
+	private async waitForFileExplorer(): Promise<void> {
+		const doc = this.app.workspace.containerEl.ownerDocument;
+		const deadline = Date.now() + EXPLORER_READY_TIMEOUT_MS;
+		while (!this.disposed && !doc.querySelector('.nav-files-container .nav-folder-title')) {
 			if (Date.now() >= deadline) return;
-			await new Promise<void>((resolve) => window.setTimeout(resolve, POLLING_DELAY_MS));
+			await delay(EXPLORER_READY_POLL_MS);
 		}
 	}
 
-	/**
-	 * Resolves the title for a path, retrying briefly in case the Front
-	 * Matter Title plugin cannot resolve it at the moment (e.g. while its
-	 * cache is being rebuilt).
-	 */
-	private async resolveWithRetry(
-		path: string,
-		retries = 3,
-		retryDelayMs = 400,
-	): Promise<string | null | undefined> {
-		const resolver = this.api?.getResolverFactory()?.createResolver('#feature-id#');
-		let resolved = resolver?.resolve(path);
-		for (let attempt = 0; attempt < retries && !resolved; attempt++) {
-			await new Promise<void>((resolve) => window.setTimeout(resolve, retryDelayMs));
-			resolved = resolver?.resolve(path);
+	/** Recheck immediately, then repeat at most three times after a short delay. */
+	private async resolveWithRetry(path: string, isLatest: () => boolean): Promise<string | null> {
+		let title = this.resolveTitle(path);
+		for (let retry = 0; retry < TITLE_DELAYED_RETRY_COUNT && !title; retry++) {
+			await delay(TITLE_RETRY_DELAY_MS);
+			if (this.disposed || !isLatest()) return null;
+			title = this.resolveTitle(path);
 		}
-		return resolved;
+		return title;
 	}
 
 	async getNewFolderName(folder: TFolder): Promise<string | null> {
@@ -241,8 +263,11 @@ export class FrontMatterTitlePluginHandler {
 	}
 
 	async getNewFileName(file: TFile): Promise<string | null> {
+		return this.resolveTitle(file?.path ?? '');
+	}
+
+	resolveTitle(path: string): string | null {
 		const resolver = this.api?.getResolverFactory()?.createResolver('#feature-id#');
-		const changedName = resolver?.resolve(file?.path ?? '');
-		return changedName ?? null;
+		return resolver?.resolve(path) ?? null;
 	}
 }

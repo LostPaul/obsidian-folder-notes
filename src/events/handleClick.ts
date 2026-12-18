@@ -1,11 +1,11 @@
 import { Keymap, Platform, type TFile } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
-import { openFolderNote, createFolderNote, getFolderNote } from 'src/functions/folderNoteFunctions';
-import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
+import type FolderNotesPlugin from '../main';
+import { openFolderNote, createFolderNote, getFolderNote } from '../functions/folderNoteFunctions';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
 	addCSSClassToFileExplorerEl,
 	removeCSSClassFromFileExplorerEL,
-} from 'src/functions/styleFunctions';
+} from '../functions/styleFunctions';
 
 
 
@@ -17,9 +17,10 @@ export async function handleViewHeaderClick(
 	event.stopImmediatePropagation();
 	event.preventDefault();
 	event.stopPropagation();
-	if (!(event.target instanceof HTMLElement)) return;
+	const { targetNode } = event;
+	if (!targetNode?.instanceOf(HTMLElement)) return;
 
-	const folderPath = event.target.getAttribute('data-path');
+	const folderPath = targetNode.getAttribute('data-path');
 	if (!folderPath) { return; }
 
 	if (await isExcludedFolder(event, plugin, folderPath)) return;
@@ -33,8 +34,8 @@ export async function handleViewHeaderClick(
 	} else if (event.altKey || Keymap.isModEvent(event) === 'tab') {
 		if (await handleFolderNoteCreation(event, plugin, folderPath)) return;
 	}
-	(event.target).onclick = null;
-	(event.target).click();
+	targetNode.onclick = null;
+	targetNode.click();
 }
 
 async function isExcludedFolder(
@@ -73,7 +74,7 @@ async function handleFolderNoteCreation(
 	if ((plugin.settings.altKey && event.altKey) ||
 		(usedCtrl && Keymap.isModEvent(event) === 'tab')) {
 		await createFolderNote(plugin, folderPath, true, undefined, true);
-		addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
+		void addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
 		removeCSSClassFromFileExplorerEL(folderPath, 'has-not-folder-note', false, plugin);
 		return true;
 	}

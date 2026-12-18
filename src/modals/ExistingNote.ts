@@ -8,7 +8,7 @@ import {
 	type TAbstractFile,
 } from 'obsidian';
 import type FolderNotesPlugin from '../main';
-import { turnIntoFolderNote } from 'src/functions/folderNoteFunctions';
+import { turnIntoFolderNote } from '../functions/folderNoteFunctions';
 export default class ExistingFolderNoteModal extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
@@ -33,14 +33,12 @@ export default class ExistingFolderNoteModal extends Modal {
 		const { contentEl } = this;
 		contentEl.createEl('h2', { text: 'A folder note for this folder already exists' });
 		const setting = new Setting(contentEl);
-		// eslint-disable-next-line max-len
 		setting.infoEl.createEl('p', { text: 'Are you sure you want to turn the note into a folder note and rename the existing folder note?' });
 
 		setting.infoEl.parentElement?.classList.add('fn-delete-confirmation-modal');
 
 		// Create a container for the buttons and the checkbox
-		// eslint-disable-next-line max-len
-		const buttonContainer = setting.infoEl.createEl('div', { cls: 'fn-delete-confirmation-modal-buttons' });
+		const buttonContainer = setting.infoEl.createDiv({ cls: 'fn-delete-confirmation-modal-buttons' });
 		if (Platform.isMobileApp) {
 			const confirmButton = buttonContainer.createEl('button', {
 				text: 'Rename and don\'t ask again',
@@ -50,7 +48,7 @@ export default class ExistingFolderNoteModal extends Modal {
 				this.plugin.settings.showRenameConfirmation = false;
 				void this.plugin.saveSettings();
 				this.close();
-				turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
+				void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
 			});
 		} else {
 			const checkbox = buttonContainer.createEl('input', { type: 'checkbox' });
@@ -62,7 +60,7 @@ export default class ExistingFolderNoteModal extends Modal {
 					this.plugin.settings.showRenameConfirmation = true;
 				}
 			});
-			const checkBoxText = buttonContainer.createEl('span', { text: 'Don\'t ask again' });
+			const checkBoxText = buttonContainer.createSpan({ text: 'Don\'t ask again' });
 			checkBoxText.addEventListener('click', () => {
 				checkbox.click();
 			});
@@ -72,7 +70,7 @@ export default class ExistingFolderNoteModal extends Modal {
 		button.addEventListener('click', () => {
 			void this.plugin.saveSettings();
 			this.close();
-			turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
+			void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
 		});
 		button.focus();
 		const cancelButton = buttonContainer.createEl('button', { text: 'Cancel' });

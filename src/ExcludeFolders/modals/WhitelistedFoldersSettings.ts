@@ -1,5 +1,5 @@
 import { Modal, Setting, type App } from 'obsidian';
-import type { SettingsTab } from 'src/settings/SettingsTab';
+import type { SettingsTab } from '../../settings/SettingsTab';
 import type FolderNotesPlugin from '../../main';
 import { WhitelistedFolder } from '../WhitelistFolder';
 import {
@@ -40,7 +40,6 @@ export default class WhitelistedFoldersSettings extends Modal {
 						this.plugin.settingsTab, contentEl, whitelistedFolder,
 					);
 					addWhitelistedFolder(this.plugin, whitelistedFolder);
-					this.settingsTab.renderSettingsPage(this.settingsTab.plugin.settings.settingsTab);
 				});
 			});
 

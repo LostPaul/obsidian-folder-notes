@@ -4,11 +4,11 @@ import {
 	getDetachedFolder,
 	getExcludedFolder,
 	addExcludedFolder,
-} from 'src/ExcludeFolders/functions/folderFunctions';
-import { getFolder, getFolderNote } from 'src/functions/folderNoteFunctions';
+} from '../ExcludeFolders/functions/folderFunctions';
+import { getFolder, getFolderNote } from './folderNoteFunctions';
 import { getFileExplorer } from './utils';
-import { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
-import type FolderOverviewPlugin from 'src/obsidian-folder-overview/src/main';
+import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
+import type FolderOverviewPlugin from '../obsidian-folder-overview/src/main';
 
 /**
  * @description Refreshes the CSS classes for all folder notes in the file explorer.
@@ -18,9 +18,9 @@ export function refreshAllFolderStyles(forceReload = false, plugin: FolderNotesP
 	if (!fileExplorer) { return; }
 	if (plugin.activeFileExplorer === fileExplorer && !forceReload) { return; }
 	plugin.activeFileExplorer = fileExplorer;
-	plugin.app.vault.getAllLoadedFiles().forEach(async (file) => {
+	plugin.app.vault.getAllLoadedFiles().forEach((file) => {
 		if (file instanceof TFolder) {
-			await updateCSSClassesForFolder(file.path, plugin);
+			void updateCSSClassesForFolder(file.path, plugin);
 		}
 	});
 }
@@ -28,7 +28,7 @@ export function refreshAllFolderStyles(forceReload = false, plugin: FolderNotesP
 /**
  * @description Updates the CSS classes for a specific folder in the file explorer.
  */
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- one branch per folder note state
 export async function updateCSSClassesForFolder(
 	folderPath: string,
 	plugin: FolderNotesPlugin,
@@ -40,7 +40,7 @@ export async function updateCSSClassesForFolder(
 	const detachedFolderNote = getDetachedFolder(plugin, folder.path);
 
 	if (folder.children.length === 0) {
-		addCSSClassToFileExplorerEl(folder.path, 'fn-empty-folder', false, plugin);
+		void addCSSClassToFileExplorerEl(folder.path, 'fn-empty-folder', false, plugin);
 	}
 
 	if (!folderNote || detachedFolderNote) {
@@ -58,12 +58,12 @@ export async function updateCSSClassesForFolder(
 	} else {
 		markFolderWithFolderNoteClasses(folder, plugin);
 		if (excludedFolder?.showFolderNote) {
-			addCSSClassToFileExplorerEl(folder.path, 'show-folder-note-in-explorer', true, plugin);
+			void addCSSClassToFileExplorerEl(folder.path, 'show-folder-note-in-explorer', true, plugin);
 			unmarkFileAsFolderNote(folderNote, plugin);
 			return;
 		}
 		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
+			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
 		} else {
 			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
 		}
@@ -85,7 +85,7 @@ export async function updateCSSClassesForFolderNote(
 	const folder = getFolder(plugin, file);
 	if (!folder || !(folder instanceof TFolder)) { return; }
 
-	updateCSSClassesForFolder(folder.path, plugin);
+	void updateCSSClassesForFolder(folder.path, plugin);
 }
 
 export function markFolderAndNoteWithClasses(
@@ -107,16 +107,16 @@ export function clearFolderAndNoteClasses(
 }
 
 export function markFolderWithFolderNoteClasses(folder: TFolder, plugin: FolderNotesPlugin): void {
-	addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
 	if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-		addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
+		void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
 	} else {
 		removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
 	}
 }
 
 export function markFileAsFolderNote(file: TFile, plugin: FolderNotesPlugin): void {
-	addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
 }
 
 export function unmarkFileAsFolderNote(file: TFile, plugin: FolderNotesPlugin): void {
@@ -152,7 +152,7 @@ export async function addCSSClassToFileExplorerEl(
 	if (!fileExplorerItem) {
 		if (waitForCreate && count < MAX_RETRIES) {
 			await new Promise((r) => window.setTimeout(r, RETRY_DELAY));
-			addCSSClassToFileExplorerEl(path, cssClass, parent, plugin, waitForCreate, count + 1);
+			void addCSSClassToFileExplorerEl(path, cssClass, parent, plugin, waitForCreate, count + 1);
 			return;
 		}
 		return;
@@ -224,16 +224,16 @@ export function showFolderNoteInFileExplorer(path: string, plugin: FolderNotesPl
 	excludedFolder.hideInSettings = true;
 	excludedFolder.showFolderNote = true;
 	addExcludedFolder(plugin, excludedFolder, false);
-	addCSSClassToFileExplorerEl(path, 'show-folder-note-in-explorer', true, plugin);
-	updateCSSClassesForFolder(path, plugin);
+	void addCSSClassToFileExplorerEl(path, 'show-folder-note-in-explorer', true, plugin);
+	void updateCSSClassesForFolder(path, plugin);
 }
 
 export function hideFolderNoteInFileExplorer(folderPath: string, plugin: FolderNotesPlugin): void {
 	plugin.settings.excludeFolders = plugin.settings.excludeFolders.filter(
 		(folder) => (folder.path !== folderPath) || !folder.showFolderNote);
-	plugin.saveSettings(false);
+	void plugin.saveSettings(false);
 	removeCSSClassFromFileExplorerEL(folderPath, 'show-folder-note-in-explorer', true, plugin);
-	updateCSSClassesForFolder(folderPath, plugin);
+	void updateCSSClassesForFolder(folderPath, plugin);
 }
 
 export function setActiveFolder(folderPath: string, plugin: FolderNotesPlugin): void {

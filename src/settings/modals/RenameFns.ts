@@ -1,5 +1,5 @@
 import BackupWarningModal from './BackupWarning';
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../../main';
 import { Setting } from 'obsidian';
 
 export default class RenameFolderNotesModal extends BackupWarningModal {
@@ -34,7 +34,7 @@ export default class RenameFolderNotesModal extends BackupWarningModal {
 				.setValue(this.plugin.settings.folderNoteName || '')
 				.onChange(async (value) => {
 					this.plugin.settings.folderNoteName = value;
-					this.plugin.settingsTab.display();
+					this.plugin.settingsTab.refresh();
 				}),
 			);
 	}

@@ -1,10 +1,10 @@
 import {
-	Notice, PluginSettingTab, TFile,
-	TFolder, type App, type MarkdownPostProcessorContext,
+	Notice, PluginSettingTab, TFile, TFolder, requireApiVersion,
+	type App, type SettingDefinitionItem,
 } from 'obsidian';
 import type FolderNotesPlugin from '../main';
-import type { ExcludePattern } from 'src/ExcludeFolders/ExcludePattern';
-import type { ExcludedFolder } from 'src/ExcludeFolders/ExcludeFolder';
+import type { ExcludePattern } from '../ExcludeFolders/ExcludePattern';
+import type { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
 import { extractFolderName, getFolderNote } from '../functions/folderNoteFunctions';
 import type { defaultOverviewSettings } from '../obsidian-folder-overview/src/FolderOverview';
 import { renderGeneral } from './GeneralSettings';
@@ -13,9 +13,10 @@ import { renderPath } from './PathSettings';
 import { renderFolderOverview } from './FolderOverviewSettings';
 import { renderExcludeFolders } from './ExcludedFoldersSettings';
 import { getFolderPathFromString } from '../functions/utils';
-import type { WhitelistedFolder } from 'src/ExcludeFolders/WhitelistFolder';
-import type { WhitelistedPattern } from 'src/ExcludeFolders/WhitelistPattern';
+import type { WhitelistedFolder } from '../ExcludeFolders/WhitelistFolder';
+import type { WhitelistedPattern } from '../ExcludeFolders/WhitelistPattern';
 import { generateId } from '../functions/generateId';
+import { getFolderNotesSettingDefinitions, SETTING_EFFECTS } from './SettingDefinitions';
 
 export interface FolderNotesSettings {
 	syncFolderName: boolean;
@@ -180,6 +181,7 @@ export const DEFAULT_SETTINGS: FolderNotesSettings = {
 		path: '',
 		id: generateId(),
 		subFolders: true,
+		includeSubfolders: false,
 		disableSync: true,
 		disableAutoCreate: true,
 		disableFolderNote: false,
@@ -266,35 +268,97 @@ export class SettingsTab extends PluginSettingTab {
 		}
 	}
 
-	display(
-		contentEl?: HTMLElement,
-		yaml?: defaultOverviewSettings,
-		plugin?: FolderNotesPlugin,
-		defaultSettings?: boolean,
-		display?: CallableFunction,
-		el?: HTMLElement,
-		ctx?: MarkdownPostProcessorContext,
-		file?: TFile | null,
-		settingsTab?: this,
-	): void {
-		plugin = this?.plugin ?? plugin;
-		if (plugin) {
-			plugin.settingsOpened = true;
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return getFolderNotesSettingDefinitions(this);
+	}
+
+	getControlValue(key: string): unknown {
+		const { settings } = this.plugin;
+		switch (key) {
+			case 'createKey':
+				return settings.ctrlKey ? 'ctrl' : 'alt';
+			case 'openKey':
+				if (settings.openByClick) return 'click';
+				return settings.openWithCtrl ? 'ctrl' : 'alt';
+			case 'overviewSortOrder':
+				return settings.defaultOverview.sortByAsc ? 'asc' : 'desc';
 		}
-		settingsTab = this ?? settingsTab;
-		const { containerEl } = settingsTab;
-		if (plugin && !plugin.settings.persistentSettingsTab.afterChangingTab) {
+		if (key.startsWith('!')) {
+			return !this.getControlValue(key.slice(1));
+		}
+		return key.split('.').reduce<unknown>(
+			(obj, part) => (obj as Record<string, unknown> | undefined)?.[part],
+			settings,
+		);
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const { settings } = this.plugin;
+		if (key === 'createKey') {
+			settings.ctrlKey = value === 'ctrl';
+			settings.altKey = value === 'alt';
+		} else if (key === 'openKey') {
+			settings.openByClick = value === 'click';
+			settings.openWithCtrl = value === 'ctrl';
+			settings.openWithAlt = value === 'alt';
+		} else if (key === 'overviewSortOrder') {
+			settings.defaultOverview.sortByAsc = value === 'asc';
+		} else {
+			const path = (key.startsWith('!') ? key.slice(1) : key).split('.');
+			const last = path.pop() as string;
+			const target = path.reduce<Record<string, unknown>>(
+				(obj, part) => obj[part] as Record<string, unknown>,
+				settings as unknown as Record<string, unknown>,
+			);
+			target[last] = key.startsWith('!') ? !value : value;
+		}
+		if (key === 'defaultOverview.showEmptyFolders') {
+			settings.defaultOverview.onlyIncludeSubfolders = false;
+		}
+		if (key.startsWith('defaultOverview.') || key === 'overviewSortOrder') {
+			await this.saveOverviewDefaults();
+		} else {
+			await this.save();
+		}
+		SETTING_EFFECTS[key]?.(this, value);
+		if (requireApiVersion('1.13.0')) {
+			this.refreshDomState();
+		}
+	}
+
+	async save(): Promise<void> {
+		this.plugin.settingsOpened = true;
+		await this.plugin.saveSettings();
+	}
+
+	async saveOverviewDefaults(): Promise<void> {
+		await this.save();
+		void this.plugin.updateOverviewView(this.plugin);
+	}
+
+	refresh(): void {
+		if (requireApiVersion('1.13.0')) {
+			this.update();
+		} else {
+			this.display();
+		}
+	}
+
+	display(): void {
+		const { plugin } = this;
+		plugin.settingsOpened = true;
+		const { containerEl } = this;
+		if (!plugin.settings.persistentSettingsTab.afterChangingTab) {
 			plugin.settings.settingsTab = this.TABS.GENERAL.id;
 		}
 
 		containerEl.empty();
 
 		const tabBar = containerEl.createEl('nav', { cls: 'fn-settings-tab-bar' });
-		for (const [tabId, tabInfo] of Object.entries(settingsTab.TABS)) {
-			const tabEl = tabBar.createEl('div', { cls: 'fn-settings-tab' });
-			tabEl.createEl('div', { cls: 'fn-settings-tab-name', text: tabInfo.name });
+		for (const [tabId, tabInfo] of Object.entries(this.TABS)) {
+			const tabEl = tabBar.createDiv({ cls: 'fn-settings-tab' });
+			tabEl.createDiv({ cls: 'fn-settings-tab-name', text: tabInfo.name });
 			if (
-				plugin &&
 				plugin.settings.settingsTab.toLocaleLowerCase() ===
 					tabId.toLocaleLowerCase()
 			) {
@@ -303,22 +367,18 @@ export class SettingsTab extends PluginSettingTab {
 			tabEl.addEventListener('click', () => {
 				for (const child of Array.from(tabBar.children)) {
 					(child as HTMLElement).classList.remove('fn-settings-tab-active');
-					if (!plugin) { return; }
 					plugin.settings.settingsTab = tabId.toLocaleLowerCase();
 					void plugin.saveSettings();
 				}
 				tabEl.addClass('fn-settings-tab-active');
-				if (!settingsTab) { return; }
-				settingsTab.renderSettingsPage(tabId);
+				this.renderSettingsPage(tabId);
 			});
 		}
-		settingsTab.settingsPage = containerEl.createDiv({ cls: 'fn-settings-page' });
-		if (plugin) {
-			if (plugin.settings.persistentSettingsTab) {
-				settingsTab.renderSettingsPage(plugin.settings.settingsTab);
-			} else {
-				settingsTab.renderSettingsPage(this.TABS.GENERAL.id);
-			}
+		this.settingsPage = containerEl.createDiv({ cls: 'fn-settings-page' });
+		if (plugin.settings.persistentSettingsTab) {
+			this.renderSettingsPage(plugin.settings.settingsTab);
+		} else {
+			this.renderSettingsPage(this.TABS.GENERAL.id);
 		}
 	}
 

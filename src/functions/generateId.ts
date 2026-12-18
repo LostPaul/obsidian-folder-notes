@@ -1,5 +1,3 @@
-/* eslint-disable no-magic-numbers */
-
 export function generateId(): string {
 	const cryptoApi = typeof crypto === 'undefined' ? undefined : crypto;
 	if (typeof cryptoApi?.randomUUID === 'function') {

@@ -1,11 +1,12 @@
 import { Keymap, Platform } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
-import { getFolderNote, getFolderNoteFolder } from 'src/functions/folderNoteFunctions';
+import type FolderNotesPlugin from '../main';
+import { getFolderNote, getFolderNoteFolder } from '../functions/folderNoteFunctions';
 import { handleViewHeaderClick } from './handleClick';
-import { getExcludedFolder } from 'src/ExcludeFolders/functions/folderFunctions';
-import { updateCSSClassesForFolder } from 'src/functions/styleFunctions';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
+import { updateCSSClassesForFolder } from '../functions/styleFunctions';
 
 let fileExplorerMutationObserver: MutationObserver | null = null;
+let observedExplorer: HTMLElement | null = null;
 let reconcileTimeout: number | null = null;
 
 export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
@@ -24,9 +25,9 @@ export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 			if (!activeLeaf) return;
 
 			const titleContainer = activeLeaf.querySelector('.view-header-title-container');
-			if (!(titleContainer instanceof HTMLElement)) return;
+			if (!titleContainer?.instanceOf(HTMLElement)) return;
 
-			updateFolderNamesInPath(plugin, titleContainer);
+			void updateFolderNamesInPath(plugin, titleContainer);
 		}),
 	);
 }
@@ -36,6 +37,7 @@ export function unregisterFileExplorerObserver(): void {
 		fileExplorerMutationObserver.disconnect();
 		fileExplorerMutationObserver = null;
 	}
+	observedExplorer = null;
 	if (reconcileTimeout !== null) {
 		window.clearTimeout(reconcileTimeout);
 		reconcileTimeout = null;
@@ -43,8 +45,13 @@ export function unregisterFileExplorerObserver(): void {
 }
 
 function initializeFolderNoteFeatures(plugin: FolderNotesPlugin): void {
-	initializeAllFolderTitles(plugin);
-	observeFolderTitleMutations(plugin);
+	const doc = plugin.app.workspace.containerEl.ownerDocument;
+	const explorer = doc.querySelector<HTMLElement>('.nav-files-container');
+	if (explorer !== observedExplorer) {
+		unregisterFileExplorerObserver();
+		if (explorer) observeFolderTitleMutations(plugin, explorer);
+	}
+	if (explorer) initializeAllFolderTitles(plugin, explorer);
 }
 
 function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
@@ -52,7 +59,7 @@ function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
 	if (!titleContainers.length) return;
 	titleContainers.forEach((container) => {
 		if (!(container.instanceOf(HTMLElement))) return;
-		scheduleIdle(() => updateFolderNamesInPath(plugin, container), { timeout: 1000 });
+		scheduleIdle(() => { void updateFolderNamesInPath(plugin, container); }, { timeout: 1000 });
 	});
 }
 
@@ -60,11 +67,10 @@ function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
  * Observes the File Explorer for newly added folder elements and applies plugin logic (e.g., styles, event listeners)
  * automatically when folders are created, expanded, or when the File Explorer view is reopened.
  */
-function observeFolderTitleMutations(plugin: FolderNotesPlugin): void {
-	if (fileExplorerMutationObserver) {
-		fileExplorerMutationObserver.disconnect();
-	}
+function observeFolderTitleMutations(plugin: FolderNotesPlugin, explorer: HTMLElement): void {
+	observedExplorer = explorer;
 	fileExplorerMutationObserver = new MutationObserver((mutations) => {
+		if (observedExplorer !== explorer || !explorer.isConnected) return;
 		const affectedFolderPaths = new Set<string>();
 		let explorerTouched = false;
 		for (const mutation of mutations) {
@@ -104,11 +110,11 @@ function observeFolderTitleMutations(plugin: FolderNotesPlugin): void {
 		});
 
 		if (explorerTouched && plugin.settings.frontMatterTitle.enabled) {
-			scheduleFolderTitleReconcile(plugin);
+			scheduleFolderTitleReconcile(plugin, explorer);
 		}
 	});
 
-	fileExplorerMutationObserver.observe(document, {
+	fileExplorerMutationObserver.observe(explorer, {
 		childList: true,
 		characterData: true,
 		subtree: true,
@@ -127,24 +133,26 @@ const RECONCILE_DELAY_MS = 500;
  * resolve the title. Applying a title is idempotent and folders without a
  * resolvable title are skipped by fmptUpdateFolderName, so this cannot loop.
  */
-function scheduleFolderTitleReconcile(plugin: FolderNotesPlugin): void {
+function scheduleFolderTitleReconcile(plugin: FolderNotesPlugin, explorer: HTMLElement): void {
 	if (reconcileTimeout !== null) {
 		window.clearTimeout(reconcileTimeout);
 	}
 	reconcileTimeout = window.setTimeout(() => {
 		reconcileTimeout = null;
-		reconcileFolderTitles(plugin);
+		if (observedExplorer === explorer && explorer.isConnected) {
+			reconcileFolderTitles(plugin, explorer);
+		}
 	}, RECONCILE_DELAY_MS);
 }
 
-function reconcileFolderTitles(plugin: FolderNotesPlugin): void {
+function reconcileFolderTitles(plugin: FolderNotesPlugin, explorer: HTMLElement): void {
 	if (!plugin.settings.frontMatterTitle.enabled) return;
-	const allTitles = activeDocument.querySelectorAll('.nav-folder-title');
+	const allTitles = explorer.querySelectorAll('.nav-folder-title');
 	for (const folderTitle of Array.from(allTitles)) {
 		if (!(folderTitle.instanceOf(HTMLElement))) continue;
 		const folderPath = folderTitle.getAttribute('data-path');
 		if (!folderPath) continue;
-		plugin.fmtpHandler?.fmptUpdateFolderName(
+		void plugin.fmtpHandler?.fmptUpdateFolderName(
 			{ id: '', result: false, path: folderPath, pathOnly: false },
 			false,
 		);
@@ -158,15 +166,15 @@ function getAffectedFolderPath(target: Node | null): string | null {
 	return folderTitle?.getAttribute('data-path') ?? null;
 }
 
-function initializeAllFolderTitles(plugin: FolderNotesPlugin): void {
-	const allTitles = activeDocument.querySelectorAll('.nav-folder-title-content');
+function initializeAllFolderTitles(plugin: FolderNotesPlugin, explorer: HTMLElement): void {
+	const allTitles = explorer.querySelectorAll('.nav-folder-title-content');
 	for (const title of Array.from(allTitles)) {
 		const folderTitle = title as HTMLElement;
 		const folderEl = folderTitle.closest('.nav-folder-title');
 		if (!folderEl) continue;
 
 		const folderPath = folderEl.getAttribute('data-path') || '';
-		setupFolderTitle(folderTitle, plugin, folderPath);
+		void setupFolderTitle(folderTitle, plugin, folderPath);
 	}
 }
 
@@ -188,13 +196,13 @@ function processAddedFolders(node: HTMLElement, plugin: FolderNotesPlugin): bool
 			window.setTimeout(() => {
 				const retryFolderEl = folderTitle.closest('.nav-folder-title');
 				const retryFolderPath = retryFolderEl?.getAttribute('data-path') || '';
-				if (retryFolderEl && retryFolderPath) {
-					setupFolderTitle(folderTitle, plugin, retryFolderPath);
+				if (observedExplorer?.contains(folderTitle) && retryFolderEl && retryFolderPath) {
+					void setupFolderTitle(folderTitle, plugin, retryFolderPath);
 				}
 			}, RETRY_TIMEOUT);
 			return;
 		}
-		setupFolderTitle(folderTitle, plugin, folderPath);
+		void setupFolderTitle(folderTitle, plugin, folderPath);
 	});
 	return true;
 }
@@ -209,9 +217,13 @@ async function setupFolderTitle(
 
 	folderTitle.dataset.initialized = 'true';
 	await updateCSSClassesForFolder(folderPath, plugin);
+	if (!observedExplorer?.contains(folderTitle)) {
+		delete folderTitle.dataset.initialized;
+		return;
+	}
 
 	if (plugin.settings.frontMatterTitle.enabled) {
-		plugin.fmtpHandler?.fmptUpdateFolderName(
+		void plugin.fmtpHandler?.fmptUpdateFolderName(
 			{ id: '', result: false, path: folderPath, pathOnly: false },
 			false,
 		);
@@ -224,7 +236,7 @@ async function setupFolderTitle(
 		plugin.mouseEvent = event;
 
 		if (!Keymap.isModEvent(event)) return;
-		if (!(event.target instanceof HTMLElement)) return;
+		if (!event.targetNode?.instanceOf(HTMLElement)) return;
 
 		const folderNote = getFolderNote(plugin, folderPath);
 		if (!folderNote) return;
@@ -233,7 +245,7 @@ async function setupFolderTitle(
 			event,
 			source: 'preview',
 			hoverParent: { file: folderNote },
-			targetEl: event.target,
+			targetEl: event.targetNode,
 			linktext: folderNote.basename,
 			sourcePath: folderNote.path,
 		});
@@ -247,7 +259,7 @@ async function setupFolderTitle(
 	});
 }
 
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- one branch per breadcrumb state
 async function updateFolderNamesInPath(
 	plugin: FolderNotesPlugin,
 	titleContainer: HTMLElement,
@@ -261,7 +273,7 @@ async function updateFolderNamesInPath(
 	}
 
 	for (const breadcrumb of Array.from(titleParent?.childNodes ?? [])) {
-		if (!(breadcrumb instanceof HTMLElement)) continue;
+		if (!breadcrumb.instanceOf(HTMLElement)) continue;
 		if (breadcrumb.classList.contains('view-header-breadcrumb-separator')) {
 			if (breadcrumb.nextSibling === null) {
 				breadcrumb.classList.add('is-last-separator');
@@ -274,7 +286,11 @@ async function updateFolderNamesInPath(
 		const folderPath = path.slice(0, -TRAILING_SLASH_LENGTH);
 
 		const excludedFolder = getExcludedFolder(plugin, folderPath, true);
-		if (excludedFolder?.disableFolderNote) return;
+		if (excludedFolder?.disableFolderNote) {
+			breadcrumb.classList.remove('has-folder-note');
+			breadcrumb.removeAttribute('data-path');
+			continue;
+		}
 		const folderNote = getFolderNote(plugin, folderPath);
 		const viewHeaderTitle = titleContainer.querySelector('.view-header-title');
 
@@ -300,12 +316,12 @@ async function updateFolderNamesInPath(
 		breadcrumb?.setAttribute('data-path', path.slice(0, -TRAILING_SLASH_LENGTH));
 		if (!breadcrumb.onclick) {
 			breadcrumb.addEventListener('click', (e) => {
-				handleViewHeaderClick(e, plugin);
+				void handleViewHeaderClick(e, plugin);
 			}, { capture: true });
 		}
 
 		if (plugin.settings.frontMatterTitle.enabled) {
-			plugin.fmtpHandler?.fmptUpdateFolderName(
+			void plugin.fmtpHandler?.fmptUpdateFolderName(
 				{ id: '', result: false, path: folderPath, pathOnly: true, breadcrumb: breadcrumb },
 				true,
 			);
@@ -318,12 +334,9 @@ async function updateFolderNamesInPath(
 // - options: Optional object with a 'timeout' property (in milliseconds).
 function scheduleIdle(callback: () => void, options?: { timeout: number }): void {
 	const DEFAULT_IDLE_TIMEOUT = 200;
-	if ('requestIdleCallback' in window) {
-		const windowWithIdle = window as Window & {
-			requestIdleCallback: (callback: () => void, options?: { timeout: number }) => void
-		};
-		windowWithIdle.requestIdleCallback(callback, options);
+	if (typeof window.requestIdleCallback === 'function') {
+		window.requestIdleCallback(callback, options);
 	} else {
-		globalThis.setTimeout(callback, options?.timeout || DEFAULT_IDLE_TIMEOUT);
+		window.setTimeout(callback, options?.timeout || DEFAULT_IDLE_TIMEOUT);
 	}
 }

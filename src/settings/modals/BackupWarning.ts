@@ -1,5 +1,5 @@
 import { Modal, ButtonComponent } from 'obsidian';
-import type FolderNotesPlugin from 'src/main';
+import type FolderNotesPlugin from '../../main';
 
 export default class BackupWarningModal extends Modal {
 	plugin: FolderNotesPlugin;
@@ -31,7 +31,6 @@ export default class BackupWarningModal extends Modal {
 
 		contentEl.createEl('p', { text: this.desc });
 
-		// eslint-disable-next-line max-len
 		contentEl.createEl('p', { text: 'Make sure to backup your vault before using this feature.' }).addClass('fn-warning-text');
 
 		const buttonContainer = contentEl.createDiv({ cls: 'fn-modal-button-container' });

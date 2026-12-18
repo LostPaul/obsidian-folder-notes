@@ -1,5 +1,3 @@
-
-/* eslint-disable max-len */
 import { Setting, Platform } from 'obsidian';
 import type { SettingsTab } from './SettingsTab';
 import { ListComponent } from '../functions/ListComponent';
@@ -13,7 +11,7 @@ import RenameFolderNotesModal from './modals/RenameFns';
 
 let debounceTimer: number | undefined;
 
-// eslint-disable-next-line complexity
+// eslint-disable-next-line complexity -- renders every general setting in one pass
 export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	const containerEl = settingsTab.settingsPage;
 	const nameSetting = new Setting(containerEl)
@@ -32,12 +30,12 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					debounceTimer = window.setTimeout(() => {
 						if (!value.includes('{{folder_name}}')) {
 							if (!settingsTab.showFolderNameInTabTitleSetting) {
-								settingsTab.display();
+								settingsTab.refresh();
 								settingsTab.showFolderNameInTabTitleSetting = true;
 							}
 						} else {
 							if (settingsTab.showFolderNameInTabTitleSetting) {
-								settingsTab.display();
+								settingsTab.refresh();
 								settingsTab.showFolderNameInTabTitleSetting = false;
 							}
 						}
@@ -53,7 +51,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 						settingsTab.plugin,
 						'Rename all existing folder notes',
 						'When you click on "Confirm" all existing folder notes will be renamed to the new folder note name.',
-						settingsTab.renameFolderNotes,
+						() => settingsTab.renameFolderNotes(),
 						[settingsTab.plugin.settings.oldFolderNoteName ?? '{{folder_name}}'])
 						.open();
 				}),
@@ -77,7 +75,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 						}
 						settingsTab.plugin.settings.tabManagerEnabled = value;
 						await settingsTab.plugin.saveSettings();
-						settingsTab.display();
+						settingsTab.refresh();
 					}),
 			);
 	}
@@ -120,15 +118,15 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 			dropdown
 				.setValue(defaultType)
 				.onChange(async (value: string) => {
-					settingsTab.plugin.settings.folderNoteType = value as '.md' | '.canvas' | '.ask';
+					settingsTab.plugin.settings.folderNoteType = value;
 					void settingsTab.plugin.saveSettings();
-					void settingsTab.display();
+					settingsTab.refresh();
 				});
 		});
 
 	const setting0 = new Setting(containerEl);
 	setting0.setName('Supported file types');
-	const desc0 = document.createDocumentFragment();
+	const desc0 = createFragment();
 	desc0.append(
 		'Specify which file types are allowed as folder notes. Applies to both new and existing folders. Adding many types may affect performance.',
 	);
@@ -141,7 +139,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	list.on('update', (values: unknown) => {
 		settingsTab.plugin.settings.supportedFileTypes = values as string[];
 		void settingsTab.plugin.saveSettings();
-		void settingsTab.display();
+		settingsTab.refresh();
 	});
 
 	if (
@@ -175,7 +173,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					).open();
 				}
 				await list.addValue(value.toLowerCase());
-				void settingsTab.display();
+				settingsTab.refresh();
 				void settingsTab.plugin.saveSettings();
 			});
 		});
@@ -211,7 +209,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				if (value.trim() === '') {
 					settingsTab.plugin.settings.templatePath = '';
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 					return;
 				}
 			});
@@ -233,7 +231,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					}
 					settingsTab.plugin.settings.storageLocation = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 					refreshAllFolderStyles(undefined, settingsTab.plugin);
 				}),
 		)
@@ -252,7 +250,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 						settingsTab.plugin,
 						'Switch storage location',
 						'When you click on "Confirm" all folder notes will be moved to the new storage location.',
-						settingsTab.switchStorageLocation,
+						(oldMethod) => settingsTab.switchStorageLocation(oldMethod),
 						[oldStorageLocation],
 					).open();
 				}),
@@ -304,7 +302,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					settingsTab.plugin.settings.ctrlKey = value === 'ctrl';
 					settingsTab.plugin.settings.altKey = value === 'alt';
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				});
 			});
 
@@ -332,7 +330,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					settingsTab.plugin.settings.openWithCtrl = value === 'ctrl';
 					settingsTab.plugin.settings.openWithAlt = value === 'alt';
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				});
 			});
 	}
@@ -348,7 +346,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.showDeleteConfirmation = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 
@@ -364,7 +362,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				const v = value as 'trash' | 'delete' | 'obsidianTrash';
 				settingsTab.plugin.settings.deleteFilesAction = v;
 				await settingsTab.plugin.saveSettings();
-				settingsTab.display();
+				settingsTab.refresh();
 			});
 		});
 
@@ -378,7 +376,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.openInNewTab = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 		setting3.infoEl.appendText('Requires a restart to take effect');
@@ -395,7 +393,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					.onChange(async (value) => {
 						settingsTab.plugin.settings.focusExistingTab = value;
 						await settingsTab.plugin.saveSettings();
-						settingsTab.display();
+						settingsTab.refresh();
 					}),
 			);
 	}
@@ -409,7 +407,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.syncFolderName = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 
@@ -435,7 +433,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.autoCreate = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 
@@ -449,7 +447,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					.onChange(async (value) => {
 						settingsTab.plugin.settings.autoCreateFocusFiles = value;
 						await settingsTab.plugin.saveSettings();
-						settingsTab.display();
+						settingsTab.refresh();
 					}),
 			);
 
@@ -462,7 +460,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					.onChange(async (value) => {
 						settingsTab.plugin.settings.autoCreateForAttachmentFolder = value;
 						await settingsTab.plugin.saveSettings();
-						settingsTab.display();
+						settingsTab.refresh();
 					}),
 			);
 	}
@@ -476,18 +474,19 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.autoCreateForFiles = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 
 	settingsTab.settingsPage.createEl('h3', { text: 'Integration & compatibility' });
 
-	const desc1 = document.createDocumentFragment();
+	const desc1 = createFragment();
 
-	const link = activeDocument.createElement('a');
-	link.href = 'https://github.com/snezhig/obsidian-front-matter-title';
-	link.textContent = 'Front matter title plugin';
-	link.target = '_blank';
+	const link = createEl('a', {
+		text: 'Front matter title plugin',
+		href: 'https://github.com/snezhig/obsidian-front-matter-title',
+		attr: { target: '_blank' },
+	});
 
 	desc1.append(
 		'Allows you to use the ',
@@ -526,7 +525,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 						settingsTab.plugin.fmtpHandler =
 							new FrontMatterTitlePluginHandler(settingsTab.plugin);
 					}
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 	fmtpSetting.infoEl.appendText('Requires a restart to take effect');
@@ -543,7 +542,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.persistentSettingsTab.afterRestart = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 
@@ -556,7 +555,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.persistentSettingsTab.afterChangingTab = value;
 					await settingsTab.plugin.saveSettings();
-					settingsTab.display();
+					settingsTab.refresh();
 				}),
 		);
 }

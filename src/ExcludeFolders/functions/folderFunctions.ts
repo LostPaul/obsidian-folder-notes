@@ -9,11 +9,20 @@ import ExcludedFolderSettings from '../modals/ExcludeFolderSettings';
 import {
 	updatePattern,
 	getExcludedFoldersByPattern,
+	getExcludedFoldersByAncestorPattern,
 	addExcludePatternListItem,
 } from './patternFunctions';
 import { getWhitelistedFolder } from './whitelistFolderFunctions';
 import type { WhitelistedFolder } from '../WhitelistFolder';
 import type { WhitelistedPattern } from '../WhitelistPattern';
+
+// Names of the folders above the folder at `path` (or above the folder of a note at `path`)
+function getAncestorFolderNames(path: string): string[] {
+	const segments = path.split('/');
+	segments.pop();
+	if (path.endsWith('.md') || path.endsWith('.canvas')) segments.pop();
+	return segments.filter((segment) => segment !== '');
+}
 
 function combineExcluded(
 	plugin: FolderNotesPlugin,
@@ -22,7 +31,12 @@ function combineExcluded(
 	pathOnly?: boolean,
 ): Array<ExcludedFolder | ExcludePattern> {
 	const folderName = getFolderNameFromPathString(path);
-	const matchedPatterns = pathOnly ? [] : getExcludedFoldersByPattern(plugin, folderName);
+	const matchedPatterns = pathOnly
+		? []
+		: [
+			...getExcludedFoldersByPattern(plugin, folderName),
+			...getExcludedFoldersByAncestorPattern(plugin, getAncestorFolderNames(path)),
+		];
 	const excludedByPath = getExcludedFoldersByPath(plugin, path);
 	let combined = [...matchedPatterns, ...excludedByPath];
 	if (!includeDetached) combined = combined.filter((f) => !f.detached);
@@ -126,7 +140,7 @@ export function getExcludedFolder(
 		excluded = applyWhitelistOverrides(excluded, whitelist);
 	}
 
-	return defaultExcludedIfEmpty(excluded) as ExcludedFolder | ExcludePattern | undefined;
+	return defaultExcludedIfEmpty(excluded);
 }
 
 export function getDetachedFolder(
@@ -240,7 +254,7 @@ export function addExcludeFolderListItem(
 		cb.setValue(excludedFolder.path || '');
 		cb.onChange((value) => {
 			if (value.startsWith('{regex}') || value.includes('*')) {
-				deleteExcludedFolder(plugin, excludedFolder);
+				void deleteExcludedFolder(plugin, excludedFolder);
 				const pattern = new ExcludePattern(
 					value,
 					plugin.settings.excludeFolders.length,
@@ -285,7 +299,7 @@ export function addExcludeFolderListItem(
 						updateExcludedFolder(plugin, oldExcludedFolder, oldExcludedFolder);
 					}
 				}
-				settings.display();
+				settings.refresh();
 			});
 		});
 
@@ -311,7 +325,7 @@ export function addExcludeFolderListItem(
 					}
 				}
 
-				settings.display();
+				settings.refresh();
 			});
 		});
 	}
@@ -320,7 +334,7 @@ export function addExcludeFolderListItem(
 		cb.setIcon('trash-2');
 		cb.setTooltip('Delete excluded folder');
 		cb.onClick(() => {
-			deleteExcludedFolder(plugin, excludedFolder);
+			void deleteExcludedFolder(plugin, excludedFolder);
 			setting.clear();
 			setting.settingEl.remove();
 		});

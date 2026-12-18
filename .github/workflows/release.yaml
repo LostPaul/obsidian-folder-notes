@@ -30,6 +30,21 @@ jobs:
           BRANCH_NAME=$(git name-rev --name-only $GITHUB_SHA | sed 's|^remotes/origin/||' | sed 's|^origin/||')
           echo "BRANCH_NAME=$BRANCH_NAME" >> $GITHUB_ENV
 
+      # Use the section for this version in release-notes/release.md; fail if it is missing
+      - name: Write release notes
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/}
+          awk -v v="$VERSION" '$1 == "##" { p = ($2 == v); next } p' release-notes/release.md > "$RUNNER_TEMP/release-notes.md" 2>/dev/null \
+            || : > "$RUNNER_TEMP/release-notes.md"
+          if [ -z "$(sed '/<!--/,/-->/d' "$RUNNER_TEMP/release-notes.md" | tr -d '[:space:]')" ]; then
+            echo "::error::Add a \"## $VERSION\" section with release notes to release-notes/release.md, then tag again."
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              git push origin --delete "$GITHUB_REF"
+              echo "::error::The tag was deleted on GitHub. Delete it locally too: git tag -d $VERSION"
+            fi
+            exit 1
+          fi
+
       # Checkout the main branch to update manifest.json
       - name: Checkout main branch to update manifest
         run: |
@@ -46,10 +61,17 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
+          VERSION=${GITHUB_REF#refs/tags/}
           git add manifest.json
           git commit -m "Update manifest.json to version $VERSION" || echo "No changes to commit"
           git push origin main
 
+      # The release's manifest.json must match the tagged commit, so point the tag at the commit that carries the new version
+      - name: Move the tag to the manifest commit
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/}
+          git tag -f "$VERSION"
+          git push -f origin "refs/tags/$VERSION"
 
       - name: Ensure HEAD is at updated main commit
         run: |
@@ -76,5 +98,25 @@ jobs:
         uses: ncipollo/release-action@v1.12.0
         with:
           artifacts: "main.js,manifest.json,styles.css"
+          bodyFile: ${{ runner.temp }}/release-notes.md
+          allowUpdates: true
+          omitBodyDuringUpdate: true
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: ${{ github.ref_name }}
+
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_RELEASE }}
+          # "Folder Notes Update" role; the DISCORD_ROLE_RELEASE variable overrides it
+          DISCORD_ROLE: ${{ vars.DISCORD_ROLE_RELEASE || '1406909503668228188' }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK_RELEASE secret set, skipping"; exit 0; fi
+          VERSION=${GITHUB_REF#refs/tags/}
+          NOTES=$(sed '/<!--/,/-->/d' "$RUNNER_TEMP/release-notes.md" \
+            | sed -E "s|#([0-9]+)|[#\1](https://github.com/$GITHUB_REPOSITORY/issues/\1)|g")
+          jq -n --arg title "Folder Notes $VERSION" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" \
+            --arg notes "$NOTES" --arg role "$DISCORD_ROLE" --argjson ping true \
+            '{embeds: [{title: $title, url: $url, description: $notes[:4000], color: 3066993}]} + (if $role == "" then {} else {content: "<@&\($role)>", allowed_mentions: {roles: (if $ping then [$role] else [] end)}} end)' \
+            | curl -fsS -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK"

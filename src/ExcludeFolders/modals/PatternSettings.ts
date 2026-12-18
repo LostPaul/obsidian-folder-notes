@@ -1,7 +1,7 @@
 import { Modal, Setting, type App } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
-import type { ExcludePattern } from 'src/ExcludeFolders/ExcludePattern';
-import { refreshAllFolderStyles } from 'src/functions/styleFunctions';
+import type { ExcludePattern } from '../ExcludePattern';
+import { refreshAllFolderStyles } from '../../functions/styleFunctions';
 
 export default class PatternSettings extends Modal {
 	plugin: FolderNotesPlugin;
@@ -24,6 +24,18 @@ export default class PatternSettings extends Modal {
 		contentEl.createEl('h2', { text: 'Pattern settings' });
 
 		new Setting(contentEl)
+			.setName('Include subfolders')
+			.setDesc('Choose if the subfolders of every folder that matches this pattern should also be excluded')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.pattern.includeSubfolders ?? false)
+					.onChange(async (value) => {
+						this.pattern.includeSubfolders = value;
+						await this.plugin.saveSettings(true);
+					}),
+			);
+
+		new Setting(contentEl)
 			.setName('Disable folder name sync')
 
 			.setDesc('Choose if the folder name should be renamed when the file name has been changed')
@@ -38,7 +50,6 @@ export default class PatternSettings extends Modal {
 
 		new Setting(contentEl)
 			.setName('Disable auto creation of folder notes in this folder')
-			// eslint-disable-next-line max-len
 			.setDesc('Choose if a folder note should be created when a new folder is created that matches this pattern')
 			.addToggle((toggle) =>
 				toggle

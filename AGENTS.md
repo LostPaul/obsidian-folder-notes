@@ -1,0 +1,28 @@
+# Folder notes - notes for coding assistants
+
+Conventions for anyone, human or coding assistant, who changes this repository.
+
+## Repository
+
+1. Default branch: `main`.
+2. `src/obsidian-folder-overview` is a git submodule ([LostPaul/obsidian-folder-overview](https://github.com/LostPaul/obsidian-folder-overview)). Run `git submodule update --init` after cloning. A change to the folder overview belongs in that repository.
+3. Build: `npm run fn-build` (type check, then the production bundle). `npm run dev` watches. `npm run dev:vault` creates a development vault.
+4. There is no test suite. Check a change by building it and trying it in a vault.
+
+## Branches and pull requests
+
+1. Maintainers push branches to this repository; contributors open pull requests from a fork.
+2. Pull requests are merged with **squash and merge**.
+
+## Releases
+
+1. Add a `## <version>` section to `release-notes/release.md` (stable) or `release-notes/beta.md` (beta), then push the tag.
+2. A tag `X.Y.Z` runs `.github/workflows/release.yaml`; a tag `X.Y.Z-N-beta` runs `.github/workflows/beta-release.yaml`.
+3. The workflow fails and deletes the tag when the release notes section for that version is missing. On success it writes the version into `manifest.json` or `manifest-beta.json` on `main` and announces the release on Discord.
+
+## Issues
+
+1. Bug reports go to this repository's issues.
+2. Feature requests go to [Discussions](https://github.com/LostPaul/obsidian-folder-notes/discussions), as the issue template says. A feature request opened as an issue is moved to Discussions.
+3. Anything about the folder overview goes to the [folder overview repository](https://github.com/LostPaul/obsidian-folder-overview/issues).
+4. An issue whose reporter did not answer a request for reproduction steps for a few months may be closed.
