@@ -1,4 +1,4 @@
-import { Keymap, Platform } from 'obsidian';
+import { FileView, Keymap, Platform, type TFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import { getFolderNote, getFolderNoteFolder } from '../functions/folderNoteFunctions';
 import { handleViewHeaderClick } from './handleClick';
@@ -19,13 +19,13 @@ export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 		plugin.app.workspace.on('layout-change', () => {
 			initializeFolderNoteFeatures(plugin);
 
-			const activeLeaf = plugin.app.workspace.getActiveFileView()?.containerEl;
-			if (!activeLeaf) return;
+			const activeView = plugin.app.workspace.getActiveFileView();
+			if (!activeView) return;
 
-			const titleContainer = activeLeaf.querySelector('.view-header-title-container');
+			const titleContainer = activeView.containerEl.querySelector('.view-header-title-container');
 			if (!titleContainer?.instanceOf(HTMLElement)) return;
 
-			void updateFolderNamesInPath(plugin, titleContainer);
+			void updateFolderNamesInPath(plugin, titleContainer, activeView.file);
 		}),
 	);
 }
@@ -43,11 +43,13 @@ function initializeFolderNoteFeatures(plugin: FolderNotesPlugin): void {
 }
 
 function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
-	const titleContainers = activeDocument.querySelectorAll('.view-header-title-container');
-	if (!titleContainers.length) return;
-	titleContainers.forEach((container) => {
-		if (!(container.instanceOf(HTMLElement))) return;
-		scheduleIdle(() => { void updateFolderNamesInPath(plugin, container); }, { timeout: 1000 });
+	plugin.app.workspace.iterateAllLeaves((leaf) => {
+		const titleContainer = leaf.view.containerEl.querySelector('.view-header-title-container');
+		if (!titleContainer?.instanceOf(HTMLElement)) return;
+		scheduleIdle(() => {
+			const file = leaf.view instanceof FileView ? leaf.view.file : null;
+			void updateFolderNamesInPath(plugin, titleContainer, file);
+		}, { timeout: 1000 });
 	});
 }
 
@@ -178,6 +180,7 @@ async function setupFolderTitle(
 async function updateFolderNamesInPath(
 	plugin: FolderNotesPlugin,
 	titleContainer: HTMLElement,
+	file: TFile | null,
 ): Promise<void> {
 	const titleParent = titleContainer.querySelector('.view-header-title-parent');
 	let path = '';
@@ -210,11 +213,8 @@ async function updateFolderNamesInPath(
 		const viewHeaderTitle = titleContainer.querySelector('.view-header-title');
 
 		if (viewHeaderTitle && folderNote) {
-			const filePath = path + (viewHeaderTitle as HTMLElement).innerText.trim() + '.md';
-			const file = plugin.app.vault.getAbstractFileByPath(
-				filePath);
 			const folder = getFolderNoteFolder(plugin, folderNote, file?.name ?? '');
-			if (folder && file && file.path === folderNote?.path && file.parent?.path !== '/') {
+			if (folder && file && file.path === folderNote.path && file.parent?.path !== '/') {
 				viewHeaderTitle.parentElement?.classList.add('hide-folder-note-title-in-path');
 				viewHeaderTitle.classList.add('path-is-folder-note');
 			} else {
