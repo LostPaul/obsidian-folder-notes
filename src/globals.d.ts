@@ -65,7 +65,8 @@ interface TreeItem {
 		rootMargin: number;
 		scrollIntoView: (item: FileExplorerViewFileItem, margin: number) => void;
 	};
-    setFocusedItem: (item: FileOrFolderItem, moveViewport: boolean) => void;
+	clearSelectedDoms?: () => void;
+    setFocusedItem: (item: FileOrFolderItem | FileExplorerViewFileItem, moveViewport: boolean) => void;
     selectedDoms: Set<FileOrFolderItem>;
 }
 interface FileExplorerView extends View {

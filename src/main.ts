@@ -442,9 +442,24 @@ export default class FolderNotesPlugin extends Plugin {
 		if (!this.settings.enableCollapsing || usedCtrl) {
 			evt.preventDefault();
 			evt.stopImmediatePropagation();
+			if (evt.type === 'click' && !usedCtrl && !evt.altKey) {
+				this.syncFileExplorerSelection(folderPath);
+			}
 		}
 
 		void openFolderNote(this, folderNote, evt);
+	}
+
+	private syncFileExplorerSelection(folderPath: string): void {
+		const fileExplorerView = getFileExplorer(this)?.view;
+		const tree = fileExplorerView?.tree;
+		const folderItem = fileExplorerView?.fileItems?.[folderPath];
+		if (!tree || !folderItem) return;
+
+		// Keep Obsidian's selection state aligned with the clicked folder when we
+		// stop propagation to prevent collapsing, so Shift+Click starts from here.
+		tree.clearSelectedDoms?.();
+		tree.setFocusedItem?.(folderItem, false);
 	}
 
 	private isMobileClickDisabled(): boolean {
