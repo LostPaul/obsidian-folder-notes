@@ -50,6 +50,7 @@ export const SETTING_EFFECTS: Record<string, SettingEffect> = {
 		}
 	},
 	'storageLocation': (tab) => refreshAllFolderStyles(undefined, tab.plugin),
+	'preferAlternativeFolderNoteNames': (tab) => refreshAllFolderStyles(true, tab.plugin),
 	'hideFolderNote': bodyClass('hide-folder-note'),
 	'!stopWhitespaceCollapsing': bodyClass('fn-whitespace-stop-collapsing', true),
 	'highlightFolder': bodyClass('disable-folder-highlight', true),
@@ -150,6 +151,21 @@ function renderFolderNoteName(tab: SettingsTab, setting: Setting): void {
 			}));
 }
 
+function renderAlternativeFolderNoteNames(tab: SettingsTab, setting: Setting): void {
+	const { plugin } = tab;
+	setting.addTextArea((text) => text
+		.setPlaceholder('{{folder_name}}.local')
+		.setValue((plugin.settings.alternativeFolderNoteNames ?? []).join('\n'))
+		.onChange(async (value) => {
+			plugin.settings.alternativeFolderNoteNames = value
+				.split('\n')
+				.map((name) => name.trim())
+				.filter((name) => name !== '');
+			await tab.save();
+			refreshAllFolderStyles(true, plugin);
+		}));
+}
+
 function renderSupportedFileTypes(tab: SettingsTab, setting: Setting): void {
 	const { plugin } = tab;
 	const list = new ListComponent(setting.settingEl, plugin.settings.supportedFileTypes || [], ['md', 'canvas']);
@@ -241,6 +257,17 @@ function folderNotesPage(tab: SettingsTab): SettingDefinitionPage {
 						aliases: ['rename'],
 						render: (setting) => renderFolderNoteName(tab, setting),
 					},
+					{
+						name: 'Alternative folder note names',
+						desc: 'Other names that are also recognized as folder notes, one template per line, e.g. {{folder_name}}.local. They are checked in order after the template above; new folder notes always use the template above.',
+						aliases: ['local', 'alias'],
+						render: (setting) => renderAlternativeFolderNoteNames(tab, setting),
+					},
+					toggle(
+						'Prefer alternative folder note names',
+						'preferAlternativeFolderNoteNames',
+						'When a folder has both, use the file with an alternative name as folder note, e.g. Folder.local.md over Folder.md. The other file stays a normal note.',
+					),
 					toggle(
 						'Display folder name in tab title',
 						'tabManagerEnabled',
