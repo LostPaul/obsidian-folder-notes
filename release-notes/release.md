@@ -5,6 +5,10 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.31
+- Fixed the underline of folders with a folder note, which was missing on iOS and iPadOS below 26.2 since 1.8.29 (#383, thanks @BalderSKY)
+- Fixed the two deprecated API warnings Obsidian's automated plugin review reported for 1.8.29
+
 ## 1.8.30
 - Folder names from the Front Matter Title plugin are now applied reliably on startup, and restored when another plugin or a file explorer refresh resets them (#168, #365, thanks @Moyf)
 - Fixed two of the remaining warnings Obsidian's automated plugin review reported for 1.8.29
