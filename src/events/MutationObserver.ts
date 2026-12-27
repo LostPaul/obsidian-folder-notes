@@ -47,11 +47,11 @@ export function unregisterFileExplorerObserver(): void {
 function initializeFolderNoteFeatures(plugin: FolderNotesPlugin): void {
 	const doc = plugin.app.workspace.containerEl.ownerDocument;
 	const explorer = doc.querySelector<HTMLElement>('.nav-files-container');
-	if (explorer !== observedExplorer) {
+	if (!fileExplorerMutationObserver || explorer !== observedExplorer) {
 		unregisterFileExplorerObserver();
-		if (explorer) observeFolderTitleMutations(plugin, explorer);
+		observeFolderTitleMutations(plugin, doc, explorer);
 	}
-	if (explorer) initializeAllFolderTitles(plugin, explorer);
+	initializeAllFolderTitles(plugin, doc);
 }
 
 function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
@@ -66,11 +66,17 @@ function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
 /**
  * Observes the File Explorer for newly added folder elements and applies plugin logic (e.g., styles, event listeners)
  * automatically when folders are created, expanded, or when the File Explorer view is reopened.
+ *
+ * Folder overviews with the explorer style render folder titles inside notes, so added elements are watched in the
+ * whole document. Text changes are only watched in the File Explorer, to stay out of the editor's way.
  */
-function observeFolderTitleMutations(plugin: FolderNotesPlugin, explorer: HTMLElement): void {
+function observeFolderTitleMutations(
+	plugin: FolderNotesPlugin,
+	doc: Document,
+	explorer: HTMLElement | null,
+): void {
 	observedExplorer = explorer;
 	fileExplorerMutationObserver = new MutationObserver((mutations) => {
-		if (observedExplorer !== explorer || !explorer.isConnected) return;
 		const affectedFolderPaths = new Set<string>();
 		let explorerTouched = false;
 		for (const mutation of mutations) {
@@ -83,13 +89,13 @@ function observeFolderTitleMutations(plugin: FolderNotesPlugin, explorer: HTMLEl
 				: mutation.target.parentElement;
 			const folderPath = getAffectedFolderPath(target);
 			if (folderPath) {
-				explorerTouched = true;
+				if (explorer?.contains(target)) explorerTouched = true;
 				affectedFolderPaths.add(folderPath);
 			}
 
 			for (const node of Array.from(mutation.addedNodes)) {
 				if (!(node.instanceOf(HTMLElement))) continue;
-				if (processAddedFolders(node, plugin)) {
+				if (processAddedFolders(node, plugin) && explorer?.contains(node)) {
 					explorerTouched = true;
 				}
 			}
@@ -109,16 +115,19 @@ function observeFolderTitleMutations(plugin: FolderNotesPlugin, explorer: HTMLEl
 			}
 		});
 
-		if (explorerTouched && plugin.settings.frontMatterTitle.enabled) {
+		if (explorer && explorerTouched && plugin.settings.frontMatterTitle.enabled) {
 			scheduleFolderTitleReconcile(plugin, explorer);
 		}
 	});
 
-	fileExplorerMutationObserver.observe(explorer, {
-		childList: true,
-		characterData: true,
-		subtree: true,
-	});
+	fileExplorerMutationObserver.observe(doc, { childList: true, subtree: true });
+	if (explorer) {
+		fileExplorerMutationObserver.observe(explorer, {
+			childList: true,
+			characterData: true,
+			subtree: true,
+		});
+	}
 }
 
 const RECONCILE_DELAY_MS = 500;
@@ -166,8 +175,8 @@ function getAffectedFolderPath(target: Node | null): string | null {
 	return folderTitle?.getAttribute('data-path') ?? null;
 }
 
-function initializeAllFolderTitles(plugin: FolderNotesPlugin, explorer: HTMLElement): void {
-	const allTitles = explorer.querySelectorAll('.nav-folder-title-content');
+function initializeAllFolderTitles(plugin: FolderNotesPlugin, doc: Document): void {
+	const allTitles = doc.querySelectorAll('.nav-folder-title-content');
 	for (const title of Array.from(allTitles)) {
 		const folderTitle = title as HTMLElement;
 		const folderEl = folderTitle.closest('.nav-folder-title');
@@ -196,7 +205,8 @@ function processAddedFolders(node: HTMLElement, plugin: FolderNotesPlugin): bool
 			window.setTimeout(() => {
 				const retryFolderEl = folderTitle.closest('.nav-folder-title');
 				const retryFolderPath = retryFolderEl?.getAttribute('data-path') || '';
-				if (observedExplorer?.contains(folderTitle) && retryFolderEl && retryFolderPath) {
+				if (!fileExplorerMutationObserver || !folderTitle.isConnected) return;
+				if (retryFolderEl && retryFolderPath) {
 					void setupFolderTitle(folderTitle, plugin, retryFolderPath);
 				}
 			}, RETRY_TIMEOUT);
@@ -217,7 +227,7 @@ async function setupFolderTitle(
 
 	folderTitle.dataset.initialized = 'true';
 	await updateCSSClassesForFolder(folderPath, plugin);
-	if (!observedExplorer?.contains(folderTitle)) {
+	if (!fileExplorerMutationObserver || !folderTitle.isConnected) {
 		delete folderTitle.dataset.initialized;
 		return;
 	}

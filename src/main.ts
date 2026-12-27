@@ -653,14 +653,16 @@ export default class FolderNotesPlugin extends Plugin {
 		if (this.settings.frontMatterTitle.explorer && this.settings.frontMatterTitle.enabled) {
 			// Skip redundant writes: the file explorer mutation observer re-applies
 			// folder names when Obsidian rewrites the title text, and writing the
-			// same value again would trigger the observer once more.
-			if (fileExplorerItem.innerText !== newName) {
-				(fileExplorerItem).innerText = newName;
+			// same value again would trigger the observer once more. Compare
+			// textContent, not innerText: innerText returns the rendered text, so a
+			// theme's text-transform would make it differ from the title forever.
+			if (fileExplorerItem.textContent !== newName) {
+				fileExplorerItem.textContent = newName;
 			}
 			(fileExplorerItem).setAttribute('old-name', folder.name);
 		} else {
-			if (fileExplorerItem.innerText !== folder.name) {
-				(fileExplorerItem).innerText = folder.name;
+			if (fileExplorerItem.textContent !== folder.name) {
+				fileExplorerItem.textContent = folder.name;
 			}
 			(fileExplorerItem).removeAttribute('old-name');
 		}
