@@ -340,11 +340,16 @@ export class SettingsTab extends PluginSettingTab {
 		if (requireApiVersion('1.13.0')) {
 			this.update();
 		} else {
-			this.display();
+			this.renderTabs();
 		}
 	}
 
+	/** Called by Obsidian below 1.13, which has no `getSettingDefinitions`. */
 	display(): void {
+		this.renderTabs();
+	}
+
+	private renderTabs(): void {
 		const { plugin } = this;
 		plugin.settingsOpened = true;
 		const { containerEl } = this;
