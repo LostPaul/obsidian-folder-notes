@@ -5,6 +5,10 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.30
+- Folder names from the Front Matter Title plugin are now applied reliably on startup, and restored when another plugin or a file explorer refresh resets them (#168, #365, thanks @Moyf)
+- Fixed two of the remaining warnings Obsidian's automated plugin review reported for 1.8.29
+
 ## 1.8.29
 - Fixed the remaining issues Obsidian's automated plugin review reported for 1.8.28
 - New public API for other plugins: `plugin.api` with `getEnabledFolderNote` and `convertNoteToFolderNote` (#334, thanks @Moyf)
