@@ -1,8 +1,6 @@
 import { TFolder, View, type Plugin, type TAbstractFile } from 'obsidian';
 import type { FileExplorerWorkspaceLeaf, FileExplorerView } from '../globals';
 import type FolderNotesPlugin from '../main';
-// Adds the undocumented parts of the Obsidian API to its types.
-import type {} from 'obsidian-typings';
 
 function isFileExplorerWorkspaceLeaf(leaf: unknown): leaf is FileExplorerWorkspaceLeaf {
 	const tabHeaderEl = (leaf as { tabHeaderEl?: HTMLElement | null } | null)?.tabHeaderEl;
