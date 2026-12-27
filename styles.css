@@ -224,12 +224,16 @@ li:has(.fv-link-list-item),
    ========================================================================== */
 
 .folder-note-underline .has-folder-note .nav-folder-title-content {
-    text-decoration: underline var(--text-faint) 2px;
+    text-decoration-line: underline;
+    text-decoration-color: var(--text-faint);
+    text-decoration-thickness: 2px;
     text-underline-offset: 1px;
 }
 
 .folder-note-underline-path .has-folder-note.view-header-breadcrumb {
-    text-decoration: underline var(--text-faint) 1px;
+    text-decoration-line: underline;
+    text-decoration-color: var(--text-faint);
+    text-decoration-thickness: 1px;
     text-underline-offset: 2px;
 }
 
