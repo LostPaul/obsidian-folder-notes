@@ -26,3 +26,6 @@ data.json
 .DS_Store
 
 venv
+
+# Plugin build for the integration tests
+/dist/
