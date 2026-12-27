@@ -1,4 +1,4 @@
-import { TFile, TFolder } from 'obsidian';
+import { TFile, TFolder, type Plugin } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import {
 	getDetachedFolder,
@@ -8,7 +8,6 @@ import {
 import { getFolder, getFolderNote } from './folderNoteFunctions';
 import { getFileExplorer } from './utils';
 import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
-import type FolderOverviewPlugin from '../obsidian-folder-overview/src/main';
 
 /**
  * @description Refreshes the CSS classes for all folder notes in the file explorer.
@@ -200,7 +199,7 @@ export function removeCSSClassFromFileExplorerEL(
 
 export function getFileExplorerElement(
 	path: string,
-	plugin: FolderNotesPlugin | FolderOverviewPlugin,
+	plugin: Plugin,
 ): HTMLElement | null {
 	const fileExplorer = getFileExplorer(plugin);
 	if (!fileExplorer?.view?.fileItems) { return null; }

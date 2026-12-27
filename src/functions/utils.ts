@@ -1,9 +1,8 @@
-import { TFolder, TFile, View, type TAbstractFile } from 'obsidian';
+import { TFolder, TFile, View, type Plugin, type TAbstractFile } from 'obsidian';
 import type { FileExplorerWorkspaceLeaf, FileExplorerView } from '../globals';
 import { getFolderNote } from './folderNoteFunctions';
 import type FolderNotesPlugin from '../main';
 import type { FileTreeItem } from 'obsidian-typings';
-import type FolderOverviewPlugin from '../obsidian-folder-overview/src/main';
 
 function isFileExplorerWorkspaceLeaf(leaf: unknown): leaf is FileExplorerWorkspaceLeaf {
 	const tabHeaderEl = (leaf as { tabHeaderEl?: HTMLElement | null } | null)?.tabHeaderEl;
@@ -46,7 +45,7 @@ export function getParentFolderPath(path: string): string {
 }
 
 export function getFileExplorer(
-	plugin: FolderNotesPlugin | FolderOverviewPlugin,
+	plugin: Plugin,
 ): FileExplorerWorkspaceLeaf | undefined {
 	let leaf = plugin.app.workspace.getLeavesOfType('file-explorer')[0];
 
