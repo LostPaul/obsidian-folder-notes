@@ -223,16 +223,13 @@ li:has(.fv-link-list-item),
    File Explorer & Path Styling
    ========================================================================== */
 
-/* Set on the element, not on body, so a theme can change --text-faint for one part of the app. */
 .folder-note-underline .has-folder-note .nav-folder-title-content {
-    --folder-note-underline: underline var(--text-faint) 2px;
-    text-decoration: var(--folder-note-underline);
+    text-decoration: underline var(--text-faint) 2px;
     text-underline-offset: 1px;
 }
 
 .folder-note-underline-path .has-folder-note.view-header-breadcrumb {
-    --folder-note-underline: underline var(--text-faint) 1px;
-    text-decoration: var(--folder-note-underline);
+    text-decoration: underline var(--text-faint) 1px;
     text-underline-offset: 2px;
 }
 
