@@ -28,6 +28,7 @@ import {
 	updateCSSClassesForFolderNote,
 } from './styleFunctions';
 import {
+	getFileNameFromPathString,
 	getFolderNameFromPathString,
 	getFolderPathFromString,
 	removeExtension,
@@ -395,18 +396,18 @@ export async function deleteFolderNote(
 	plugin: FolderNotesPlugin,
 	file: TFile,
 	displayModal: boolean,
+	folderPath = getFolder(plugin, file)?.path,
 ): Promise<void> {
 	if (plugin.settings.showDeleteConfirmation && displayModal) {
 		return new DeleteConfirmationModal(plugin.app, plugin, file).open();
 	}
-	const folder = getFolder(plugin, file);
-	if (!folder) return;
+	if (!folderPath) return;
 
 	plugin.settings.excludeFolders = plugin.settings.excludeFolders.filter(
-		(excludedFolder) => (excludedFolder.path !== folder.path) || !excludedFolder.showFolderNote);
+		(excludedFolder) => (excludedFolder.path !== folderPath) || !excludedFolder.showFolderNote);
 	void plugin.saveSettings(false);
 
-	removeCSSClassFromFileExplorerEL(folder.path, 'has-folder-note', false, plugin);
+	removeCSSClassFromFileExplorerEL(folderPath, 'has-folder-note', false, plugin);
 	switch (plugin.settings.deleteFilesAction) {
 		case 'trash':
 			await plugin.app.vault.trash(file, true);
@@ -526,7 +527,8 @@ export function getFolder(
 		plugin.settings.folderNoteName === file.basename &&
 		plugin.settings.storageLocation === 'insideFolder'
 	) {
-		folderName = file.parent?.name ?? '';
+		// Not file.parent, which is null once the file is deleted.
+		folderName = getFileNameFromPathString(getFolderPathFromString(file.path));
 	}
 	if (!folderName) return null;
 	let folderPath = getFolderPathFromString(file.path);
