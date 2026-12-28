@@ -89,6 +89,7 @@ async function convertNoteToFolderNote(
 	}
 
 	const parentFolder = file.parent;
+	/* v8 ignore next 3 -- A file that is in the vault always has a parent. */
 	if (!(parentFolder instanceof TFolder)) {
 		throw new FolderNotesApiPathError(`Note has no parent folder: ${notePath}`, notePath);
 	}
