@@ -70,7 +70,6 @@ export interface FolderNotesSettings {
 	hideCollapsingIconForEmptyFolders: boolean;
 	ignoreAttachmentFolder: boolean;
 	tabManagerEnabled: boolean;
-	deleteFilesAction: 'delete' | 'trash' | 'obsidianTrash';
 	openSidebar: {
 		mobile: boolean;
 		desktop: boolean;
@@ -197,7 +196,6 @@ export const DEFAULT_SETTINGS: FolderNotesSettings = {
 	hideCollapsingIconForEmptyFolders: false,
 	tabManagerEnabled: true,
 	ignoreAttachmentFolder: true,
-	deleteFilesAction: 'trash',
 	openSidebar: {
 		mobile: false,
 		desktop: true,

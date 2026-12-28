@@ -408,17 +408,8 @@ export async function deleteFolderNote(
 	void plugin.saveSettings(false);
 
 	removeCSSClassFromFileExplorerEL(folderPath, 'has-folder-note', false, plugin);
-	switch (plugin.settings.deleteFilesAction) {
-		case 'trash':
-			await plugin.app.vault.trash(file, true);
-			break;
-		case 'obsidianTrash':
-			await plugin.app.vault.trash(file, false);
-			break;
-		case 'delete':
-			await plugin.app.vault.delete(file);
-			break;
-	}
+	// Documented since Obsidian 1.6.6, but 1.4.10, the oldest version the plugin supports, has it too.
+	await plugin.app.fileManager.trashFile?.(file);
 }
 
 export function extractFolderName(template: string, changedFileName: string): string | null {

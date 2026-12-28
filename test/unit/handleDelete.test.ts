@@ -137,24 +137,17 @@ describe('deleting a folder', () => {
 		expect(explorer.getClasses('Garden.md')).not.toContain('is-folder-note');
 	});
 
-	it.each([
-		['trash', 'trash', true],
-		['obsidianTrash', 'trash', false],
-		['delete', 'delete', undefined],
-	] as const)('deletes its note too if the setting is on, by the %s action', async (
-		deleteFilesAction, method, isSystemTrash,
-	) => {
+	it('deletes its note too if the setting is on, the way Obsidian deletes files', async () => {
 		const { plugin } = createDeletingPlugin(
 			{ 'Projects/Garden.md': '', 'Projects/Garden/Plants.md': '', 'Projects/Yard.md': '' },
-			{ storageLocation: 'parentFolder', syncDelete: true, deleteFilesAction },
+			{ storageLocation: 'parentFolder', syncDelete: true },
 		);
-		const deleteNote = vi.spyOn(plugin.app.vault, method);
+		const trashFile = vi.spyOn(plugin.app.fileManager, 'trashFile');
 
 		await deletePath(plugin, 'Projects/Garden');
 
 		await vi.waitFor(() => expect(getFilePaths(plugin)).toEqual(['Projects/Yard.md']));
-		const [file, system] = deleteNote.mock.lastCall!;
-		expect([file.path, system]).toEqual(['Projects/Garden.md', isSystemTrash]);
+		expect(trashFile.mock.calls.map(([file]) => file.path)).toEqual(['Projects/Garden.md']);
 	});
 
 	it.each([
@@ -181,12 +174,12 @@ describe('deleting a folder', () => {
 			{ 'Projects/Garden/Plants.md': '', 'Projects/Garden.md': '' },
 			{ storageLocation: 'parentFolder', syncDelete: true },
 		);
-		const trash = vi.spyOn(plugin.app.vault, 'trash');
+		const trashFile = vi.spyOn(plugin.app.fileManager, 'trashFile');
 
 		await deletePath(plugin, 'Projects');
 		await settle();
 
 		expect(getFilePaths(plugin)).toEqual([]);
-		expect(trash).not.toHaveBeenCalled();
+		expect(trashFile).not.toHaveBeenCalled();
 	});
 });

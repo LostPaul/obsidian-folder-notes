@@ -609,6 +609,26 @@ describe('deleteFolderNote', () => {
 		expect(plugin.settings.excludeFolders.map(({ path }) => path)).toEqual(['Yard']);
 	});
 
+	it.each([
+		['system', 'It will be moved to your system trash.', false],
+		['local', 'It will be moved to your Obsidian trash, which is located in the ".trash" hidden folder in your vault.', true],
+		['none', 'It will be permanently deleted.', false],
+	])('follows the setting "Deleted files" of Obsidian: %s', async (trashOption, text, isInObsidianTrash) => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '' });
+		plugin.app.vault.setConfig('trashOption', trashOption);
+		const trashSystem = vi.spyOn(plugin.app.vault.adapter, 'trashSystem');
+		const dialogs = watchDialogs();
+		const file = getFile(plugin, 'Garden/Garden.md');
+
+		await deleteFolderNote(plugin, file, true);
+		await deleteFolderNote(plugin, file, false);
+
+		expect(dialogs).toEqual([expect.stringContaining(text)]);
+		expect(getFilePaths(plugin)).toEqual([]);
+		expect(trashSystem).toHaveBeenCalledTimes(trashOption === 'system' ? 1 : 0);
+		expect(await plugin.app.vault.adapter.exists('.trash/Garden.md')).toBe(isInObsidianTrash);
+	});
+
 	it('leaves a note alone that belongs to no folder', async () => {
 		const plugin = createPlugin(
 			{ 'Rose.md': '', 'Garden/Plants.md': '' }, { storageLocation: 'parentFolder' },

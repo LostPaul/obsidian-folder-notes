@@ -6,7 +6,8 @@ Text inside comments like this one is not shown on GitHub.
 -->
 
 ## 1.8.32
-- Fixed "Delete folder notes when deleting the folder", which did nothing: the folder note is now deleted with its folder, the way "Deleted folder notes" says
+- Fixed "Delete folder notes when deleting the folder", which did nothing: the folder note is now deleted with its folder
+- Removed the setting "Deleted folder notes". Deleted folder notes now go where Obsidian's own setting "Deleted files" (under "Files and links") says, like any other file. Check that setting if yours differed: if Obsidian is set to delete files permanently, folder notes are now deleted permanently too (#375)
 - Fixed folders still looking like they have a folder note after it was deleted, if the folder note name doesn't contain `{{folder_name}}`
 
 ## 1.8.31
