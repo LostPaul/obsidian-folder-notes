@@ -341,20 +341,8 @@ function behaviorPage(tab: SettingsTab): SettingDefinitionPage {
 				type: 'group',
 				heading: 'Deletion',
 				items: [
-					toggle('Confirm folder note deletion', 'showDeleteConfirmation', 'Ask for confirmation before deleting a folder note'),
-					{
-						name: 'Deleted folder notes',
-						desc: 'What happens to the folder note after you delete it',
-						control: {
-							type: 'dropdown',
-							key: 'deleteFilesAction',
-							options: {
-								trash: 'Move to system trash',
-								obsidianTrash: 'Move to Obsidian trash (.trash folder)',
-								delete: 'Delete permanently',
-							},
-						},
-					},
+					toggle('Confirm folder note deletion', 'showDeleteConfirmation',
+						'Ask for confirmation before deleting a folder note. Where it goes is up to Obsidian\'s own setting "Deleted files", under "Files and links".'),
 				],
 			},
 			{
