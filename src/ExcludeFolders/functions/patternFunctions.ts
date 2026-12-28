@@ -37,11 +37,8 @@ function matchesPatternSpec(raw: string | undefined, folderName: string): boolea
 		const suffix = string.slice(SLICE_START_ONE);
 		return folderName.endsWith(suffix);
 	}
-	if (hasEndStar) {
-		const prefix = string.slice(INDEX_START, SLICE_EXCLUDE_LAST);
-		return folderName.startsWith(prefix);
-	}
-	return false;
+	const prefix = string.slice(INDEX_START, SLICE_EXCLUDE_LAST);
+	return folderName.startsWith(prefix);
 }
 
 export function updatePattern(
@@ -85,15 +82,6 @@ export function getExcludedFoldersByAncestorPattern(
 		.filter((pattern) => ancestorFolderNames.some(
 			(ancestorFolderName) => matchesPatternSpec(pattern.string, ancestorFolderName),
 		));
-}
-
-export function getExcludedFolderByPattern(
-	plugin: FolderNotesPlugin,
-	folderName: string,
-): ExcludePattern | undefined {
-	return plugin.settings.excludeFolders
-		.filter((s) => s.type === 'pattern')
-		.find((pattern) => matchesPatternSpec(pattern.string, folderName));
 }
 
 export function addExcludePatternListItem(
