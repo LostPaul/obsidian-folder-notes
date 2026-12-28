@@ -84,7 +84,7 @@ function observeFolderTitleMutations(
 			// change. Title text is also rewritten directly on a text node,
 			// which reports the text node as the mutation target, so fall back
 			// to its parent element.
-			const target = mutation.target instanceof Element
+			const target = mutation.target.instanceOf(Element)
 				? mutation.target
 				: mutation.target.parentElement;
 			const folderPath = getAffectedFolderPath(target);
