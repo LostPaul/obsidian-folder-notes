@@ -43,7 +43,7 @@ export class FolderSuggest extends AbstractInputSuggest<TFolder> {
 		files.forEach((folder: TAbstractFile) => {
 			if (
 				folder instanceof TFolder &&
-				folder.path.toLowerCase().contains(lower_input_str) &&
+				folder.path.toLowerCase().includes(lower_input_str) &&
 				(
 					!this.plugin.settings.excludeFolders.find(
 						(f) => f.path === folder.path,

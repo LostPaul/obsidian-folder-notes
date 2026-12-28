@@ -32,7 +32,7 @@ export class FileSuggest extends AbstractInputSuggest<TFile> {
 		this.plugin.app.vault.getFiles().forEach((file: TAbstractFile) => {
 			if (
 				file instanceof TFile &&
-                file.path.toLowerCase().contains(lower_input_str)
+                file.path.toLowerCase().includes(lower_input_str)
 			) {
 				files.push(file);
 			}
