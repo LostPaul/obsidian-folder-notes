@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type FolderNotesPlugin from '../../src/main';
 import { handleRename } from '../../src/events/handleRename';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
+import {
+	refreshAllFolderStyles, setActiveFolder, showFolderNoteInFileExplorer,
+} from '../../src/functions/styleFunctions';
+import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
 
 async function rename(plugin: FolderNotesPlugin, path: string, newPath: string): Promise<void> {
@@ -15,9 +19,34 @@ function createRenamingPlugin(...args: Parameters<typeof createPlugin>): FolderN
 	return plugin;
 }
 
+/** Gives the plugin time to rename something that it should leave alone. */
+async function settle(): Promise<void> {
+	await new Promise((resolve) => setTimeout(resolve));
+}
+
 describe('renaming a folder', () => {
-	// For insideFolder storage see the integration tests: Obsidian reports the renamed folder
-	// before it moves the files inside, and the in-memory vault does it the other way around.
+	it('renames its note in insideFolder storage', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		const { vault } = plugin.app;
+		const note = vault.getAbstractFileByPath('Garden/Garden.md');
+		const getAbstractFileByPath = vault.getAbstractFileByPath.bind(vault);
+		vault.on('rename', (file, oldPath) => {
+			// Obsidian reports the renamed folder before the files inside, which can still be found
+			// at their old paths. The in-memory vault has moved them already.
+			const lookup = vi.spyOn(vault, 'getAbstractFileByPath').mockImplementation(
+				(path) => path === 'Garden/Garden.md' ? note : getAbstractFileByPath(path),
+			);
+			handleRename(file, oldPath, plugin);
+			lookup.mockRestore();
+		});
+
+		await rename(plugin, 'Garden', 'Yard');
+
+		await vi.waitFor(() => {
+			expect(getFilePaths(plugin)).toEqual(['Yard/Plants.md', 'Yard/Yard.md']);
+		});
+	});
+
 	it('renames its note in parentFolder storage', async () => {
 		const plugin = createRenamingPlugin(
 			{ 'Projects/Garden.md': '', 'Projects/Garden/Plants.md': '' },
@@ -73,6 +102,34 @@ describe('renaming a folder note', () => {
 		});
 	});
 
+	it.each([
+		['insideFolder', 'Projects/Garden/Garden.md', 'Projects/Garden/Yard.md', 'Projects/Yard/Yard.md'],
+		['parentFolder', 'Projects/Garden.md', 'Projects/Yard.md', 'Projects/Yard.md'],
+	] as const)('renames a folder below another one in %s storage', async (
+		storageLocation, path, newPath, expectedPath,
+	) => {
+		const plugin = createRenamingPlugin(
+			{ [path]: '', 'Projects/Garden/Plants.md': '' }, { storageLocation },
+		);
+
+		await rename(plugin, path, newPath);
+
+		await vi.waitFor(() => {
+			expect(getFilePaths(plugin)).toEqual(['Projects/Yard/Plants.md', expectedPath].sort());
+		});
+	});
+
+	it('leaves the folder alone if the names are not kept in sync', async () => {
+		const plugin = createRenamingPlugin(
+			{ 'Garden/Garden.md': '', 'Garden/Plants.md': '' }, { syncFolderName: false },
+		);
+
+		await rename(plugin, 'Garden/Garden.md', 'Garden/Yard.md');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Plants.md', 'Garden/Yard.md']);
+	});
+
 	it('takes the rename back if the new folder name is taken', async () => {
 		const plugin = createRenamingPlugin({ 'Garden/Garden.md': '', 'Yard/Tools.md': '' });
 
@@ -81,5 +138,84 @@ describe('renaming a folder note', () => {
 		await vi.waitFor(() => {
 			expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Yard/Tools.md']);
 		});
+	});
+});
+
+describe('moving a note', () => {
+	function createMovingPlugin(...args: Parameters<typeof createPlugin>): {
+		explorer: ReturnType<typeof createFileExplorer>;
+		plugin: FolderNotesPlugin;
+	} {
+		const plugin = createRenamingPlugin(...args);
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(true, plugin);
+		return { explorer, plugin };
+	}
+
+	it('marks a folder of the same name that it is moved into', async () => {
+		const { explorer, plugin } = createMovingPlugin({
+			'Garden/Plants.md': '', 'Garden/Tools.md': '', 'Projects/Garden.md': '', 'Projects/Yard.md': '',
+		});
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+
+		await rename(plugin, 'Projects/Garden.md', 'Garden/Garden.md');
+
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses('Projects')).not.toContain('has-folder-note');
+	});
+
+	it.each([
+		['highlights that folder instead of the old one if the note is open', 'Projects/Garden.md', 'Garden'],
+		['keeps the highlighted folder if another note is open', 'Yard/Yard.md', 'Yard'],
+	])('%s', async (_, openPath, activeFolder) => {
+		const { explorer, plugin } = createMovingPlugin({
+			'Garden/Plants.md': '', 'Projects/Garden.md': '', 'Yard/Yard.md': '',
+		});
+		const openFile = plugin.app.vault.getFileByPath(openPath)!;
+		await plugin.app.workspace.getLeaf().openFile(openFile);
+		setActiveFolder('Yard', plugin);
+
+		await rename(plugin, 'Projects/Garden.md', 'Garden/Garden.md');
+
+		expect(['Garden', 'Yard'].filter((path) => explorer.getClasses(path).includes('fn-is-active')))
+			.toEqual([activeFolder]);
+	});
+
+	it('does not mark a folder excluded from folder notes', async () => {
+		const { explorer, plugin } = createMovingPlugin({ 'Garden/Plants.md': '', 'Projects/Garden.md': '' });
+		const excluded = new ExcludedFolder('Garden', 0, undefined, plugin);
+		plugin.settings.excludeFolders.push(Object.assign(excluded, { disableFolderNote: true }));
+
+		await rename(plugin, 'Projects/Garden.md', 'Garden/Garden.md');
+
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+	});
+
+	it('takes the mark from its old folder to the new one in parentFolder storage', async () => {
+		const { explorer, plugin } = createMovingPlugin({
+			'Old/Garden.md': '', 'Old/Garden/Plants.md': '', 'New/Garden/Tools.md': '',
+		}, { storageLocation: 'parentFolder' });
+		showFolderNoteInFileExplorer('Old/Garden', plugin);
+
+		await rename(plugin, 'Old/Garden.md', 'New/Garden.md');
+
+		expect(explorer.getClasses('New/Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses('Old/Garden')).not.toContain('has-folder-note');
+		expect(explorer.getParentClasses('Old/Garden')).not.toContain('show-folder-note-in-explorer');
+	});
+
+	it('takes the marks off its folder if it is moved out', async () => {
+		const { explorer, plugin } = createMovingPlugin({
+			'Garden/Garden.md': '', 'Garden/Plants.md': '', 'Projects/Yard.md': '',
+		});
+		showFolderNoteInFileExplorer('Garden', plugin);
+		setActiveFolder('Garden', plugin);
+
+		await rename(plugin, 'Garden/Garden.md', 'Projects/Garden.md');
+
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+		expect(explorer.getClasses('Garden')).not.toContain('fn-is-active');
+		expect(explorer.getParentClasses('Garden')).not.toContain('show-folder-note-in-explorer');
+		expect(plugin.settings.excludeFolders).toEqual([]);
 	});
 });
