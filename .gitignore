@@ -29,3 +29,6 @@ venv
 
 # Plugin build for the integration tests
 /dist/
+
+# Coverage report of the unit tests
+/coverage/

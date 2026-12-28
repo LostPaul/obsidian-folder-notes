@@ -6,6 +6,12 @@ export default defineConfig({
 		alias: { obsidian: 'obsidian-test-mocks/obsidian' },
 	},
 	test: {
+		coverage: {
+			// The folder overview is a repository of its own.
+			exclude: ['src/obsidian-folder-overview/**'],
+			include: ['src/**/*.ts'],
+			reporter: ['text', 'html'],
+		},
 		environment: 'jsdom',
 		include: ['test/unit/**/*.test.ts'],
 		setupFiles: ['obsidian-test-mocks/vitest-setup'],
