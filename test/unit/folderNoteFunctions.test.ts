@@ -1,8 +1,63 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Modal, type TFile, type TFolder, type WorkspaceLeaf } from 'obsidian';
+import type FolderNotesPlugin from '../../src/main';
 import {
-	createFolderNote, extractFolderName, getFolder, getFolderNote,
+	createFolderNote, deleteFolderNote, detachFolderNote, extractFolderName, getFolder, getFolderNote,
+	getFolderNoteFolder, openFolderNote, turnIntoFolderNote,
 } from '../../src/functions/folderNoteFunctions';
+import {
+	refreshAllFolderStyles, showFolderNoteInFileExplorer,
+} from '../../src/functions/styleFunctions';
+import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
+
+const EXCALIDRAW_MARK = '==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this activeDocument. ⚠==';
+
+function getFile(plugin: FolderNotesPlugin, path: string): TFile {
+	return plugin.app.vault.getFileByPath(path)!;
+}
+
+function getFolderByPath(plugin: FolderNotesPlugin, path: string): TFolder {
+	return plugin.app.vault.getFolderByPath(path)!;
+}
+
+async function readFile(plugin: FolderNotesPlugin, path: string): Promise<string> {
+	return plugin.app.vault.read(getFile(plugin, path));
+}
+
+function getActivePath(plugin: FolderNotesPlugin): string | undefined {
+	return plugin.app.workspace.getActiveFile()?.path;
+}
+
+async function openInNewTab(plugin: FolderNotesPlugin, path: string): Promise<WorkspaceLeaf> {
+	const leaf = plugin.app.workspace.getLeaf('tab');
+	await leaf.openFile(getFile(plugin, path));
+	return leaf;
+}
+
+/** Installs community plugins, by their id. */
+function installPlugins(plugin: FolderNotesPlugin, plugins: Record<string, object> = {}): void {
+	Object.assign(plugin.app, {
+		internalPlugins: { plugins: {} },
+		plugins: { plugins, enabledPlugins: new Set(Object.keys(plugins)) },
+	});
+}
+
+/** Returns a list that gets the text of every dialog that opens. */
+function watchDialogs(): string[] {
+	const texts: string[] = [];
+	const { open } = Modal.prototype;
+	vi.spyOn(Modal.prototype, 'open').mockImplementation(function (this: Modal) {
+		open.call(this);
+		texts.push(this.contentEl.textContent);
+	});
+	return texts;
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
 
 describe('getFolderNote', () => {
 	it.each([
@@ -118,5 +173,477 @@ describe('createFolderNote', () => {
 
 		const note = plugin.app.vault.getFileByPath('Garden/Garden.canvas');
 		expect(await plugin.app.vault.read(note!)).toBe('{}');
+	});
+
+	it('fills the note from a template of the same type', async () => {
+		const plugin = createPlugin(
+			{ 'Garden/': '', 'Yard/': '', 'Template.canvas': '{"nodes":[]}' },
+			{ templatePath: 'Template.canvas' },
+		);
+		installPlugins(plugin);
+
+		await createFolderNote(plugin, 'Garden', false, '.canvas');
+		await createFolderNote(plugin, 'Yard', false, '.md');
+
+		expect(await readFile(plugin, 'Garden/Garden.canvas')).toBe('{"nodes":[]}');
+		expect(await readFile(plugin, 'Yard/Yard.md')).toBe('');
+	});
+
+	it('leaves the template of a Markdown note to Templater', async () => {
+		const plugin = createPlugin(
+			{ 'Garden/': '', 'Template.md': '<% tp.file.title %>' }, { templatePath: 'Template.md' },
+		);
+		const writeTemplate = vi.fn().mockResolvedValue(undefined);
+		installPlugins(plugin, {
+			'templater-obsidian': { templater: { write_template_to_file: writeTemplate } },
+		});
+
+		await createFolderNote(plugin, 'Garden', false);
+
+		const note = getFile(plugin, 'Garden/Garden.md');
+		await vi.waitFor(() => {
+			expect(writeTemplate).toHaveBeenCalledExactlyOnceWith(getFile(plugin, 'Template.md'), note);
+		});
+		expect(await plugin.app.vault.read(note)).toBe('');
+	});
+
+	it('copies a template that is not a text file byte by byte', async () => {
+		const plugin = createPlugin({ 'Garden/': '' }, { templatePath: 'Template.pdf' });
+		installPlugins(plugin);
+		// Not valid as UTF-8, so reading it as text would change it.
+		const bytes = [37, 80, 68, 70, 0, 255, 254, 128];
+		await plugin.app.vault.createBinary('Template.pdf', new Uint8Array(bytes).buffer);
+
+		await createFolderNote(plugin, 'Garden', true, '.pdf');
+
+		await vi.waitFor(async () => {
+			const content = await plugin.app.vault.readBinary(getFile(plugin, 'Garden/Garden.pdf'));
+			expect([...new Uint8Array(content)]).toEqual(bytes);
+		});
+	});
+
+	it('opens a folder note that exists already and does not change it', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'My plants', 'Garden/Plants.md': '' });
+
+		await createFolderNote(plugin, 'Garden', true, '.md');
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Garden/Plants.md']);
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('My plants');
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+	});
+
+	it('highlights the folder if its note is open already', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Yard/Yard.md': '' });
+		const explorer = createFileExplorer(plugin);
+		await openInNewTab(plugin, 'Yard/Yard.md');
+		await createFolderNote(plugin, 'Yard', true, '.md');
+		expect(explorer.getClasses('Yard')).toContain('fn-is-active');
+		await openInNewTab(plugin, 'Garden/Garden.md');
+
+		await createFolderNote(plugin, 'Garden', true, '.md');
+
+		expect(explorer.getClasses('Garden')).toContain('fn-is-active');
+		expect(explorer.getClasses('Yard')).not.toContain('fn-is-active');
+	});
+
+	it('attaches a detached note to its folder again', async () => {
+		const plugin = createPlugin({
+			'Garden/Garden.md': 'My plants', 'Garden/Garden (1).md': 'Another note', 'Yard/Yard.md': '',
+		});
+		const explorer = createFileExplorer(plugin);
+		detachFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+		detachFolderNote(plugin, getFile(plugin, 'Yard/Yard.md'));
+
+		await createFolderNote(plugin, 'Garden', false, '.md');
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden (1).md', 'Garden/Garden.md', 'Yard/Yard.md']);
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('My plants');
+		expect(await readFile(plugin, 'Garden/Garden (1).md')).toBe('Another note');
+		expect(plugin.settings.excludeFolders.map(({ path }) => path)).toEqual(['Yard']);
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses('Garden/Garden.md')).toContain('is-folder-note');
+	});
+
+	it('marks the folder, and the note once the file explorer shows it', async () => {
+		vi.useFakeTimers();
+		const plugin = createPlugin({ 'Garden/Plants.md': '', 'Yard/Tools.md': '' });
+		const explorer = createFileExplorer(plugin);
+
+		await createFolderNote(plugin, 'Garden', false);
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses('Yard')).not.toContain('has-folder-note');
+
+		// Obsidian adds the element of a new file a moment later.
+		await vi.advanceTimersByTimeAsync(1000);
+		const updated = createFileExplorer(plugin);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(updated.getClasses('Garden/Garden.md')).toContain('is-folder-note');
+	});
+
+	it('gives up on marking a note that the file explorer never shows', async () => {
+		vi.useFakeTimers();
+		const plugin = createPlugin({ 'Garden/Plants.md': '' });
+		createFileExplorer(plugin);
+
+		await createFolderNote(plugin, 'Garden', false);
+		await vi.advanceTimersByTimeAsync(10_000);
+
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('asks for the file type if it is not fixed, with one dialog at a time', async () => {
+		const plugin = createPlugin({ 'Garden/': '' }, { folderNoteType: '.ask' });
+		const open = vi.spyOn(Modal.prototype, 'open').mockReturnValue(undefined);
+
+		await createFolderNote(plugin, 'Garden', false);
+		await createFolderNote(plugin, 'Garden', false);
+
+		expect(open).toHaveBeenCalledOnce();
+		expect(getFilePaths(plugin)).toEqual([]);
+	});
+});
+
+describe('createFolderNote for Excalidraw', () => {
+	function createDrawingPlugin(...args: Parameters<typeof createPlugin>): {
+		plugin: FolderNotesPlugin;
+		openDrawing: ReturnType<typeof vi.fn>;
+	} {
+		const plugin = createPlugin(...args);
+		const openDrawing = vi.fn();
+		installPlugins(plugin, {
+			'obsidian-excalidraw-plugin': { getBlankDrawing: async () => 'a blank drawing', openDrawing },
+		});
+		return { plugin, openDrawing };
+	}
+
+	it.each([
+		['by default', '.excalidraw', undefined],
+		['when asked for', '.md', '.excalidraw'],
+	] as const)('creates a blank drawing as a markdown file and opens it, %s', async (
+		_, folderNoteType, extension,
+	) => {
+		const { plugin, openDrawing } = createDrawingPlugin({ 'Garden/': '' }, { folderNoteType });
+
+		await createFolderNote(plugin, 'Garden', true, extension);
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('a blank drawing');
+		await vi.waitFor(() => {
+			expect(openDrawing).toHaveBeenCalledExactlyOnceWith(getFile(plugin, 'Garden/Garden.md'));
+		});
+	});
+
+	it.each([
+		['uses a template that is a drawing', EXCALIDRAW_MARK, EXCALIDRAW_MARK],
+		['does not use a template that is a text', '# Folder', 'a blank drawing'],
+	])('%s', async (_, template, content) => {
+		const { plugin } = createDrawingPlugin(
+			{ 'Garden/': '', 'Template.md': template },
+			{ folderNoteType: '.excalidraw', templatePath: 'Template.md' },
+		);
+
+		await createFolderNote(plugin, 'Garden', false);
+
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe(content);
+	});
+
+	it('does not open another note as a drawing', async () => {
+		const { plugin, openDrawing } = createDrawingPlugin({ 'Garden/': '' });
+
+		await createFolderNote(plugin, 'Garden', true);
+
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+		expect(openDrawing).not.toHaveBeenCalled();
+	});
+
+	it('creates an empty note without the Excalidraw plugin', async () => {
+		const plugin = createPlugin({ 'Garden/': '' }, { folderNoteType: '.excalidraw' });
+		installPlugins(plugin);
+
+		await createFolderNote(plugin, 'Garden', true);
+
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('');
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+	});
+});
+
+describe('turnIntoFolderNote', () => {
+	it.each([
+		['insideFolder', 'Projects/Garden/Garden.md'],
+		['parentFolder', 'Projects/Garden.md'],
+	] as const)('moves the note to its place in %s storage and marks both', async (
+		storageLocation, notePath,
+	) => {
+		vi.useFakeTimers();
+		const plugin = createPlugin({ 'Projects/Garden/Plants.md': 'My plants' }, { storageLocation });
+		const explorer = createFileExplorer(plugin);
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, 'Projects/Garden/Plants.md'), getFolderByPath(plugin, 'Projects/Garden'),
+		);
+
+		expect(getFilePaths(plugin)).toEqual([notePath]);
+		expect(await readFile(plugin, notePath)).toBe('My plants');
+		expect(explorer.getClasses('Projects/Garden')).toEqual(
+			expect.arrayContaining(['has-folder-note', 'fn-is-active']),
+		);
+		const updated = createFileExplorer(plugin);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(updated.getClasses(notePath)).toContain('is-folder-note');
+	});
+
+	it('asks before it replaces a folder note', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		const dialogs = watchDialogs();
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'),
+			getFile(plugin, 'Garden/Garden.md'),
+		);
+
+		expect(dialogs).toEqual([expect.stringContaining('A folder note for this folder already exists')]);
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Garden/Plants.md']);
+	});
+
+	it.each([
+		['after the dialog', true, true],
+		['without a dialog if the setting is off', false, false],
+	])('keeps the old folder note under another name, %s', async (
+		_, showRenameConfirmation, skipConfirmation,
+	) => {
+		const plugin = createPlugin(
+			{ 'Garden/Garden.md': 'Old', 'Garden/Plants.md': 'New' }, { showRenameConfirmation },
+		);
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(true, plugin);
+		const dialogs = watchDialogs();
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'),
+			getFile(plugin, 'Garden/Garden.md'), skipConfirmation,
+		);
+
+		const [oldNote, newNote] = getFilePaths(plugin);
+		expect(oldNote).toMatch(/^Garden\/Garden \(\d+\)\.md$/);
+		expect(newNote).toBe('Garden/Garden.md');
+		expect(await readFile(plugin, oldNote)).toBe('Old');
+		expect(await readFile(plugin, newNote)).toBe('New');
+		expect(dialogs).toEqual([]);
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+	});
+
+	it('turns the name sync of the folder off only while it renames the old folder note', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		// The settings for a folder that the user excludes must not matter here.
+		plugin.settings.excludeFolderDefaultSettings.disableSync = false;
+		const excludedDuringRename: unknown[] = [];
+		plugin.app.vault.on('rename', (_, oldPath) => {
+			if (oldPath !== 'Garden/Garden.md') return;
+			const excluded = plugin.settings.excludeFolders;
+			excludedDuringRename.push(...excluded.map(({ path, disableSync }) => [path, disableSync]));
+		});
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'),
+			getFile(plugin, 'Garden/Garden.md'), true,
+		);
+
+		expect(excludedDuringRename).toEqual([['Garden', true]]);
+		await vi.waitFor(() => expect(plugin.settings.excludeFolders).toEqual([]));
+	});
+
+	it('replaces a detached note without a dialog and forgets that it was detached', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'Old', 'Garden/Plants.md': 'New' });
+		detachFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+		const dialogs = watchDialogs();
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'),
+			getFile(plugin, 'Garden/Garden.md'),
+		);
+
+		expect(dialogs).toEqual([]);
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('New');
+		expect(getFilePaths(plugin)).toHaveLength(2);
+		await vi.waitFor(() => {
+			expect(plugin.settings.excludeFolders.filter(({ detached }) => detached)).toEqual([]);
+		});
+	});
+});
+
+describe('detachFolderNote', () => {
+	it('takes the marks off and remembers which note was detached', () => {
+		const plugin = createPlugin({
+			'Garden/Garden.md': '', 'Garden/Plants.md': '', 'Yard/Yard.md': '',
+		});
+		// The settings for a folder that the user excludes must not matter here.
+		plugin.settings.excludeFolderDefaultSettings.disableSync = false;
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(true, plugin);
+		expect(explorer.getClasses('Garden/Garden.md')).toContain('is-folder-note');
+
+		detachFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+		expect(explorer.getClasses('Garden/Garden.md')).not.toContain('is-folder-note');
+		expect(explorer.getClasses('Yard')).toContain('has-folder-note');
+		expect(plugin.settings.excludeFolders).toEqual([expect.objectContaining({
+			path: 'Garden',
+			detached: true,
+			detachedFilePath: 'Garden/Garden.md',
+			disableFolderNote: true,
+			disableSync: true,
+			excludeFromFolderOverview: false,
+			hideInSettings: true,
+			showFolderNote: true,
+			subFolders: false,
+		})]);
+	});
+
+	it('does nothing for a note without a folder', () => {
+		const plugin = createPlugin(
+			{ 'Rose.md': '', 'Garden/Plants.md': '' }, { storageLocation: 'parentFolder' },
+		);
+
+		detachFolderNote(plugin, getFile(plugin, 'Rose.md'));
+
+		expect(plugin.settings.excludeFolders).toEqual([]);
+	});
+});
+
+describe('openFolderNote', () => {
+	const files = { 'Garden/Garden.md': '', 'Yard/Yard.md': '' };
+
+	function countTabs(plugin: FolderNotesPlugin): number {
+		return plugin.app.workspace.getLeavesOfType('markdown').length;
+	}
+
+	it.each([
+		['the same tab', false, 1],
+		['a new tab if the setting is on', true, 2],
+	])('opens the note in %s', async (_, isNewTab, tabs) => {
+		const plugin = createPlugin(files, { openInNewTab: isNewTab });
+		await openInNewTab(plugin, 'Yard/Yard.md');
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+		expect(countTabs(plugin)).toBe(tabs);
+	});
+
+	it('opens a new tab for a click with the modifier key, also if the note is active', async () => {
+		const plugin = createPlugin(files);
+		await openInNewTab(plugin, 'Garden/Garden.md');
+		const click = new MouseEvent('click', { ctrlKey: true, metaKey: true });
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'), click);
+
+		expect(countTabs(plugin)).toBe(2);
+	});
+
+	it('does nothing if the note is active already', async () => {
+		const plugin = createPlugin(files, { openInNewTab: true });
+		const leaf = await openInNewTab(plugin, 'Garden/Garden.md');
+		const openFile = vi.spyOn(leaf, 'openFile');
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'), new MouseEvent('click'));
+
+		expect(countTabs(plugin)).toBe(1);
+		expect(openFile).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['goes to the tab that shows the note if the setting is on', true, 2],
+		['opens the note in one more tab if the setting is off', false, 3],
+	])('%s', async (_, focusExistingTab, tabs) => {
+		const plugin = createPlugin(files, { openInNewTab: true, focusExistingTab });
+		await openInNewTab(plugin, 'Garden/Garden.md');
+		await openInNewTab(plugin, 'Yard/Yard.md');
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+		expect(countTabs(plugin)).toBe(tabs);
+	});
+
+	it('opens a new tab if no tab shows the note', async () => {
+		const plugin = createPlugin(files, { openInNewTab: true, focusExistingTab: true });
+		await openInNewTab(plugin, 'Yard/Yard.md');
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+		expect(countTabs(plugin)).toBe(2);
+	});
+});
+
+describe('deleteFolderNote', () => {
+	it('asks first', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '' });
+		const dialogs = watchDialogs();
+
+		await deleteFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'), true);
+
+		expect(dialogs).toEqual([expect.stringContaining('Are you sure you want to delete the folder note')]);
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+	});
+
+	it.each([
+		['after the dialog', true, false],
+		['if the setting is off', false, true],
+	])('deletes the note without asking, %s', async (_, showDeleteConfirmation, displayModal) => {
+		const plugin = createPlugin(
+			{ 'Garden/Garden.md': '', 'Garden/Plants.md': '', 'Yard/Yard.md': '' }, { showDeleteConfirmation },
+		);
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(true, plugin);
+		showFolderNoteInFileExplorer('Garden', plugin);
+		showFolderNoteInFileExplorer('Yard', plugin);
+		const dialogs = watchDialogs();
+
+		await deleteFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'), displayModal);
+
+		expect(dialogs).toEqual([]);
+		expect(getFilePaths(plugin)).toEqual(['Garden/Plants.md', 'Yard/Yard.md']);
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+		expect(plugin.settings.excludeFolders.map(({ path }) => path)).toEqual(['Yard']);
+	});
+
+	it('leaves a note alone that belongs to no folder', async () => {
+		const plugin = createPlugin(
+			{ 'Rose.md': '', 'Garden/Plants.md': '' }, { storageLocation: 'parentFolder' },
+		);
+
+		await deleteFolderNote(plugin, getFile(plugin, 'Rose.md'), false);
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Plants.md', 'Rose.md']);
+	});
+});
+
+describe('getFolderNoteFolder', () => {
+	it.each([
+		['insideFolder', '{{folder_name}}', 'Projects/Garden/Garden.md'],
+		['insideFolder', 'index', 'Projects/Garden/index.md'],
+		['parentFolder', '{{folder_name}}', 'Projects/Garden.md'],
+	] as const)('finds the folder in %s storage with the name %s, by file and by path', (
+		storageLocation, folderNoteName, notePath,
+	) => {
+		const plugin = createPlugin(
+			{ [notePath]: '', 'Projects/Garden/Plants.md': '' }, { storageLocation, folderNoteName },
+		);
+		const note = getFile(plugin, notePath);
+
+		expect(getFolderNoteFolder(plugin, note, note.basename)?.path).toBe('Projects/Garden');
+		expect(getFolderNoteFolder(plugin, notePath, note.basename)?.path).toBe('Projects/Garden');
+	});
+
+	it('finds nothing for a name that is not a folder note name, or without a folder', () => {
+		const plugin = createPlugin(
+			{ 'Projects/Rose.md': '', 'Projects/_Rose.md': '' },
+			{ storageLocation: 'parentFolder', folderNoteName: '_{{folder_name}}' },
+		);
+
+		expect(getFolderNoteFolder(plugin, 'Projects/Rose.md', 'Rose')).toBeNull();
+		expect(getFolderNoteFolder(plugin, 'Projects/_Rose.md', '_Rose')).toBeNull();
 	});
 });
