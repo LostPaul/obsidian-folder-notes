@@ -94,30 +94,6 @@ function applyWhitelistOverrides(
 	return out;
 }
 
-function defaultExcludedIfEmpty(
-	value: Partial<ExcludedFolder> | undefined,
-): ExcludedFolder | undefined {
-	if (value && Object.keys(value).length === 0) {
-		return {
-			type: 'folder',
-			id: '',
-			path: '',
-			string: '',
-			subFolders: false,
-			disableSync: false,
-			disableAutoCreate: false,
-			disableFolderNote: false,
-			enableCollapsing: false,
-			position: 0,
-			excludeFromFolderOverview: false,
-			hideInSettings: false,
-			detached: false,
-			showFolderNote: false,
-		};
-	}
-	return value as ExcludedFolder | undefined;
-}
-
 export function getExcludedFolder(
 	plugin: FolderNotesPlugin,
 	path: string,
@@ -140,7 +116,7 @@ export function getExcludedFolder(
 		excluded = applyWhitelistOverrides(excluded, whitelist);
 	}
 
-	return defaultExcludedIfEmpty(excluded);
+	return excluded as ExcludedFolder | undefined;
 }
 
 export function getDetachedFolder(
@@ -148,28 +124,6 @@ export function getDetachedFolder(
 	path: string,
 ): ExcludedFolder | undefined {
 	return plugin.settings.excludeFolders.find((f) => f.path === path && f.detached);
-}
-
-export function getExcludedFolderByPath(
-	plugin: FolderNotesPlugin,
-	path: string,
-): ExcludedFolder | undefined {
-	return plugin.settings.excludeFolders.find((excludedFolder) => {
-		if (path.trim() === '' || !excludedFolder.path) { return false; }
-		if (excludedFolder.path === path) { return true; }
-		if (!excludedFolder.subFolders) { return false; }
-		const excludedFolderPath = excludedFolder.path.includes('/')
-			? excludedFolder.path
-			: `${excludedFolder.path}/`;
-		let folderPath = getFolderPathFromString(path);
-		folderPath = folderPath.includes('/') ? folderPath : `${folderPath}/`;
-
-		if (folderPath.includes('/') || folderPath.includes('\\')) {
-			return folderPath.startsWith(excludedFolderPath) || folderPath === excludedFolderPath;
-		}
-		return folderPath === excludedFolderPath;
-
-	});
 }
 
 export function getExcludedFoldersByPath(
@@ -185,12 +139,7 @@ export function getExcludedFoldersByPath(
 			: `${excludedFolder.path}/`;
 		let folderPath = getFolderPathFromString(path);
 		folderPath = folderPath.includes('/') ? folderPath : `${folderPath}/`;
-
-		if (folderPath.includes('/') || folderPath.includes('\\')) {
-			return folderPath.startsWith(excludedFolderPath) || folderPath === excludedFolderPath;
-		}
-		return folderPath === excludedFolderPath;
-
+		return folderPath.startsWith(excludedFolderPath);
 	});
 }
 

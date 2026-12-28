@@ -51,17 +51,6 @@ export function getWhitelistedFolder(
 	return whitelistedFolder as WhitelistedFolder | WhitelistedPattern | undefined;
 }
 
-export function getWhitelistedFolderByPath(
-	plugin: FolderNotesPlugin,
-	path: string,
-): WhitelistedFolder | WhitelistedPattern | undefined {
-	return plugin.settings.whitelistFolders.find((whitelistedFolder) => {
-		if (whitelistedFolder.path === path) { return true; }
-		if (!whitelistedFolder.subFolders) { return false; }
-		return getFolderPathFromString(path).startsWith(whitelistedFolder.path);
-	});
-}
-
 export function getWhitelistedFoldersByPath(
 	plugin: FolderNotesPlugin,
 	path: string,

@@ -37,11 +37,8 @@ function matchesPatternSpec(raw: string | undefined, folderName: string): boolea
 		const suffix = string.slice(SLICE_START_ONE);
 		return folderName.endsWith(suffix);
 	}
-	if (hasEndStar) {
-		const prefix = string.slice(0, SLICE_EXCLUDE_LAST);
-		return folderName.startsWith(prefix);
-	}
-	return false;
+	const prefix = string.slice(0, SLICE_EXCLUDE_LAST);
+	return folderName.startsWith(prefix);
 }
 
 export function updateWhitelistedPattern(
@@ -64,15 +61,6 @@ export async function deletePattern(
 	);
 	await plugin.saveSettings(true);
 	resyncArray(plugin);
-}
-
-export function getWhitelistedFolderByPattern(
-	plugin: FolderNotesPlugin,
-	folderName: string,
-): WhitelistedPattern | undefined {
-	return plugin.settings.whitelistFolders
-		.filter((s) => s.type === 'pattern')
-		.find((pattern) => matchesPatternSpec(pattern.string, folderName));
 }
 
 export function getWhitelistedFoldersByPattern(
