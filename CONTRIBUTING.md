@@ -21,7 +21,7 @@ Feature requests go to [Discussions](https://github.com/LostPaul/obsidian-folder
 2. Run `npm install`. The tests need a recent Node.js 22, 24 or newer.
 3. Make your change on a branch. Keep each pull request to one change.
 4. Run `npm run build`. It type-checks the code and builds `main.js`.
-5. Run `npm test`. If you have Obsidian installed, also run `npm run test:integration`, which starts a separate Obsidian with a temporary vault. Add a test for what you changed where you can.
+5. Run `npm test`. If you have Obsidian installed, also run `npm run test:integration`, which starts a separate Obsidian with a temporary vault. Add a test for what you changed where you can. `npm run test:coverage` shows which lines the unit tests run, and writes the details to `coverage/index.html`.
 6. Try the change in a vault: `npm run dev:vault` creates a development vault, and `npm run dev` rebuilds on every save.
 7. Open the pull request against `main` and describe what changed and why. Link the issue it fixes, if there is one.
 
