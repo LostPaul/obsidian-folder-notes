@@ -7,6 +7,7 @@ import {
 	hideFolderNoteInFileExplorer,
 } from '../functions/styleFunctions';
 import { getFolderPathFromString } from '../functions/utils';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 
 export function handleDelete(file: TAbstractFile, plugin: FolderNotesPlugin): void {
 	const folder = plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(file.path));
@@ -35,5 +36,15 @@ export function handleDelete(file: TAbstractFile, plugin: FolderNotesPlugin): vo
 	if (!folderNote) { return; }
 	removeCSSClassFromFileExplorerEL(folderNote.path, 'is-folder-note', false, plugin);
 	if (!plugin.settings.syncDelete) { return; }
-	void deleteFolderNote(plugin, folderNote, false);
+	// A detached note, or one in an excluded folder, is a normal note.
+	if (getExcludedFolder(plugin, file.path, true)?.disableFolderNote) { return; }
+	void deleteNoteOfDeletedFolder(folderNote, file.path, plugin);
+}
+
+async function deleteNoteOfDeletedFolder(
+	folderNote: TFile, folderPath: string, plugin: FolderNotesPlugin,
+): Promise<void> {
+	// If a parent folder was deleted, the note is gone too, but the vault may still list it.
+	if (!(await plugin.app.vault.adapter.exists(folderNote.path))) { return; }
+	await deleteFolderNote(plugin, folderNote, false, folderPath);
 }

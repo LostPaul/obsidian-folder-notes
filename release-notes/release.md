@@ -5,6 +5,10 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.32
+- Fixed "Delete folder notes when deleting the folder", which did nothing: the folder note is now deleted with its folder, the way "Deleted folder notes" says
+- Fixed folders still looking like they have a folder note after it was deleted, if the folder note name doesn't contain `{{folder_name}}`
+
 ## 1.8.31
 - Fixed the underline of folders with a folder note, which was missing on iOS and iPadOS below 26.2 since 1.8.29 (#383, thanks @BalderSKY)
 - Fixed the two deprecated API warnings Obsidian's automated plugin review reported for 1.8.29
