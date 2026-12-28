@@ -96,15 +96,6 @@ export function markFolderAndNoteWithClasses(
 	markFolderWithFolderNoteClasses(folder, plugin);
 }
 
-export function clearFolderAndNoteClasses(
-	folder: TFolder,
-	file: TFile,
-	plugin: FolderNotesPlugin,
-): void {
-	unmarkFileAsFolderNote(file, plugin);
-	clearFolderNoteClassesFromFolder(folder, plugin);
-}
-
 export function markFolderWithFolderNoteClasses(folder: TFolder, plugin: FolderNotesPlugin): void {
 	void addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
 	if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
@@ -123,11 +114,6 @@ export function unmarkFileAsFolderNote(file: TFile, plugin: FolderNotesPlugin): 
 }
 
 export function unmarkFolderAsFolderNote(folder: TFolder, plugin: FolderNotesPlugin): void {
-	removeCSSClassFromFileExplorerEL(folder.path, 'has-folder-note', false, plugin);
-	removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
-}
-
-export function clearFolderNoteClassesFromFolder(folder: TFolder, plugin: FolderNotesPlugin): void {
 	removeCSSClassFromFileExplorerEL(folder.path, 'has-folder-note', false, plugin);
 	removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
 }
