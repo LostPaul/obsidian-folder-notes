@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TFolder } from 'obsidian';
 import type FolderNotesPlugin from '../../src/main';
 import { handleCreate } from '../../src/events/handleCreate';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
@@ -29,6 +30,20 @@ describe('auto-create for files', () => {
 		});
 	});
 
+	it('creates the folder of a new note next to it in parentFolder storage', async () => {
+		const plugin = createCreatingPlugin(
+			{ 'Projects/': '' }, { autoCreateForFiles: true, storageLocation: 'parentFolder' },
+		);
+
+		await plugin.app.vault.create('Projects/Garden.md', '');
+
+		await vi.waitFor(() => {
+			expect(plugin.app.vault.getAbstractFileByPath('Projects/Garden')).toBeInstanceOf(TFolder);
+		});
+		await settle();
+		expect(getFilePaths(plugin)).toEqual(['Projects/Garden.md']);
+	});
+
 	it('leaves a file of an unsupported type alone (#283)', async () => {
 		const plugin = createCreatingPlugin({}, { autoCreateForFiles: true });
 
@@ -47,6 +62,23 @@ describe('auto-create for folders', () => {
 
 		await vi.waitFor(() => {
 			expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		});
+	});
+
+	it('opens the note, except in a new attachment folder', async () => {
+		const plugin = createCreatingPlugin(
+			{}, { autoCreate: true, autoCreateFocusFiles: true, autoCreateForAttachmentFolder: true },
+		);
+		plugin.app.vault.setConfig('attachmentFolderPath', './attachments');
+
+		await plugin.app.vault.createFolder('attachments');
+		await settle();
+		expect(getFilePaths(plugin)).toEqual(['attachments/attachments.md']);
+		expect(plugin.app.workspace.getActiveFile()).toBeNull();
+
+		await plugin.app.vault.createFolder('Garden');
+		await vi.waitFor(() => {
+			expect(plugin.app.workspace.getActiveFile()?.path).toBe('Garden/Garden.md');
 		});
 	});
 

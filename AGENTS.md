@@ -7,7 +7,7 @@ Conventions for anyone, human or coding assistant, who changes this repository.
 1. Default branch: `main`.
 2. `src/obsidian-folder-overview` is a git submodule ([LostPaul/obsidian-folder-overview](https://github.com/LostPaul/obsidian-folder-overview)). Run `git submodule update --init` after cloning. A change to the folder overview belongs in that repository.
 3. Build: `npm run fn-build` (type check, then the production bundle). `npm run dev` watches. `npm run dev:vault` creates a development vault.
-4. Unit tests: `npm test`. They live in `test/unit` and run the plugin's code on an in-memory vault (`obsidian-test-mocks`). `createPlugin()` gives a plugin with the default settings, and `createFileExplorer()` gives it a file explorer. `npm run test:coverage` also shows which lines the unit tests run.
+4. Unit tests: `npm test`. They live in `test/unit` and run the plugin's code on an in-memory vault (`obsidian-test-mocks`). `createPlugin()` gives a plugin with the default settings, `createFileExplorer()` gives it a file explorer, and `enableFrontMatterTitle()` gives it a stand-in for the Front Matter Title plugin. `npm run test:coverage` also shows which lines the unit tests run.
 5. Integration tests: `npm run test:integration`. They live in `test/integration`, build the plugin and run it in a separate Obsidian with a temporary vault (`obsidian-integration-testing`), so Obsidian has to be installed. CI doesn't run them.
 6. Add a test with a bug fix where you can. Use a unit test, unless the bug depends on the file explorer, on rendering or on the order of Obsidian's events.
 
