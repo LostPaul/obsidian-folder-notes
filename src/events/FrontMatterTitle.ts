@@ -222,7 +222,9 @@ export class FrontMatterTitlePluginHandler {
 
 	private getFolderNotePaths(): Set<string> {
 		const paths = new Set<string>();
-		for (const folder of this.app.vault.getAllFolders()) {
+		// Vault.getAllFolders() needs Obsidian 1.6.6, which is newer than our minAppVersion.
+		for (const folder of this.app.vault.getAllLoadedFiles()) {
+			if (!(folder instanceof TFolder) || folder.isRoot()) continue;
 			const note = getFolderNote(this.plugin, folder.path);
 			if (note) paths.add(note.path);
 		}
