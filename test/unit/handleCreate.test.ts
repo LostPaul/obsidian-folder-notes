@@ -44,6 +44,25 @@ describe('auto-create for files', () => {
 		expect(getFilePaths(plugin)).toEqual(['Projects/Garden.md']);
 	});
 
+	it.each([
+		['the note', ['Projects/Garden.md'], ['Projects/Garden/Garden.md']],
+		['the first of two files with one name', ['Projects/Garden.md', 'Projects/Garden.canvas'],
+			['Projects/Garden.canvas', 'Projects/Garden/Garden.md']],
+	])('gives the new folder only %s, also if new folders get a folder note', async (_, paths, expected) => {
+		const plugin = createPlugin({ 'Projects/': '' }, { autoCreate: true, autoCreateForFiles: true });
+		plugin.app.workspace.layoutReady = true;
+		const handled: Promise<void>[] = [];
+		plugin.app.vault.on('create', (file) => handled.push(handleCreate(file, plugin)));
+		const create = vi.spyOn(plugin.app.vault, 'create');
+
+		await Promise.all(paths.map((path) => plugin.app.vault.create(path, 'Mine')));
+		await settle();
+
+		await Promise.all(handled);
+		expect(getFilePaths(plugin)).toEqual(expected);
+		expect(create).toHaveBeenCalledTimes(paths.length);
+	});
+
 	it('leaves a file of an unsupported type alone (#283)', async () => {
 		const plugin = createCreatingPlugin({}, { autoCreateForFiles: true });
 
