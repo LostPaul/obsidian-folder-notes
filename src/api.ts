@@ -112,10 +112,10 @@ async function convertNoteToFolderNote(
 		throw new FolderNotesApiPathError(`A file or folder already exists at: ${newFolderPath}`, notePath);
 	}
 
-	await withFolderNoteAutoCreateSuppressed(plugin, newFolderPath, () => {
-		throw new FolderNotesApiPathError(`A conversion is already creating: ${newFolderPath}`, notePath);
-	}, async () => {
+	await withFolderNoteAutoCreateSuppressed(plugin, newFolderPath, async () => {
 		const newFolder = await plugin.app.vault.createFolder(newFolderPath);
 		await createFolderNote(plugin, newFolder.path, false, '.' + file.extension, false, file);
+	}, () => {
+		throw new FolderNotesApiPathError(`A conversion is already creating: ${newFolderPath}`, notePath);
 	});
 }

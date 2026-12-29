@@ -11,8 +11,10 @@ export function isFolderNoteAutoCreateSuppressed(plugin: FolderNotesPlugin, path
 export async function withFolderNoteAutoCreateSuppressed(
 	plugin: FolderNotesPlugin,
 	path: string,
-	onAlreadySuppressed: () => never,
 	run: () => Promise<void>,
+	onAlreadySuppressed: () => never = () => {
+		throw new Error(`The folder is already being created: ${path}`);
+	},
 ): Promise<void> {
 	let paths = suppressedPathsByPlugin.get(plugin);
 	if (!paths) {
