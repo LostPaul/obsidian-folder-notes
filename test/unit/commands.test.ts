@@ -350,9 +350,12 @@ describe.each([
 	it.each([
 		['Projects/Note.md', '{{folder_name}}', 'Projects/Garden/Garden.md', '[[Garden|Garden]]'],
 		['Projects/Note.md', '_{{folder_name}}', 'Projects/Garden/_Garden.md', '[[_Garden]]'],
-	])('puts it next to %s, with the name %s, and links it', async (path, folderNoteName, notePath, link) => {
+		['Projects/Note.md', '{{folder_name}}', 'Projects/A $& B/A $& B.md', '[[A $& B|A $& B]]', ' A $& B '],
+	])('puts it next to %s, with the name %s, and links it', async (
+		path, folderNoteName, notePath, link, text = ' Garden ',
+	) => {
 		const plugin = createCommandPlugin({ [path]: '' }, { folderNoteName });
-		const selection = await select(plugin, path, ' Garden ');
+		const selection = await select(plugin, path, text);
 
 		await createFromSelection(plugin, selection);
 
@@ -376,8 +379,11 @@ describe.each([
 		['the name ends with a dot', 'Garden.', 'insideFolder', 'File name cannot end with a dot'],
 		['the folder exists', 'Yard', 'insideFolder', 'Folder note already exists'],
 		['the note exists', 'Plants', 'parentFolder', 'File already exists'],
+		['the note exists, with $& in its name', 'A $& B', 'parentFolder', 'File already exists'],
 	] as const)('refuses if %s', async (__, text, storageLocation, notice) => {
-		const files = { 'Projects/Note.md': '', 'Projects/Plants.md': '', 'Projects/Yard/Tools.md': '' };
+		const files = {
+			'Projects/A $& B.md': '', 'Projects/Note.md': '', 'Projects/Plants.md': '', 'Projects/Yard/Tools.md': '',
+		};
 		const plugin = createCommandPlugin(files, { storageLocation });
 		const selection = await select(plugin, 'Projects/Note.md', text);
 

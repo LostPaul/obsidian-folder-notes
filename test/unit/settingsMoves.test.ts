@@ -45,6 +45,15 @@ describe('renaming all folder notes', () => {
 		expect(await plugin.loadData()).toMatchObject({ oldFolderNoteName: folderNoteName });
 	});
 
+	it('keeps $& in a folder name', async () => {
+		const plugin = createPlugin({ 'A $& B/A $& B.md': '' }, { folderNoteName: '_{{folder_name}}' });
+
+		createSettingsTab(plugin).renameFolderNotes();
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['A $& B/_A $& B.md']);
+	});
+
 	it('takes a prefix away again', async () => {
 		const plugin = createPlugin({ 'Garden/_Garden.md': '' }, { oldFolderNoteName: '_{{folder_name}}' });
 

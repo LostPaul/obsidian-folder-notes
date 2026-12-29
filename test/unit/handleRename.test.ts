@@ -209,6 +209,19 @@ describe('renaming a folder note', () => {
 		});
 	});
 
+	it('renames a folder whose name repeats a part of the folder note name', async () => {
+		const plugin = createRenamingPlugin(
+			{ 'A Garden note.md': '', 'Garden/Plants.md': '' },
+			{ storageLocation: 'parentFolder', folderNoteName: 'A {{folder_name}} note' },
+		);
+
+		await rename(plugin, 'A Garden note.md', 'A My note book note.md');
+
+		await vi.waitFor(() => {
+			expect(getFilePaths(plugin)).toEqual(['A My note book note.md', 'My note book/Plants.md']);
+		});
+	});
+
 	it.each([
 		['insideFolder', 'Projects/Garden/Garden.md', 'Projects/Garden/Yard.md'],
 		['parentFolder', 'Projects/Garden.md', 'Projects/Yard.md'],

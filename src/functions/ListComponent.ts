@@ -32,7 +32,8 @@ export class ListComponent {
 
 	setValues(values: string[]): void {
 		this.removeElements();
-		this.values = values;
+		// A copy, because addValue() changes the list, and these can be the default values.
+		this.values = [...values];
 		if (values.length !== 0) {
 			values.forEach((value) => {
 				this.addElement(value);

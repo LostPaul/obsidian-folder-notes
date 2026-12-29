@@ -5,7 +5,7 @@ import {
 import type FolderNotesPlugin from '../main';
 import type { ExcludePattern } from '../ExcludeFolders/ExcludePattern';
 import type { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
-import { extractFolderName, getFolderNote } from '../functions/folderNoteFunctions';
+import { extractFolderName, getFolderNote, getFolderNoteName } from '../functions/folderNoteFunctions';
 import type { defaultOverviewSettings } from '../obsidian-folder-overview/src/FolderOverview';
 import { renderGeneral } from './GeneralSettings';
 import { renderFileExplorer } from './FileExplorerSettings';
@@ -397,8 +397,7 @@ export class SettingsTab extends PluginSettingTab {
 				if (!(folderNote instanceof TFile)) { continue; }
 
 				const folderName = extractFolderName(oldTemplate, folderNote.basename) ?? '';
-				const newFolderNoteName = this.plugin.settings.folderNoteName
-					.replace('{{folder_name}}', folderName);
+				const newFolderNoteName = getFolderNoteName(this.plugin, folderName);
 				let newPath = '';
 
 				if (this.plugin.settings.storageLocation === 'parentFolder') {

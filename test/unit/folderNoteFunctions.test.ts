@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Modal, type TFile, type TFolder, type WorkspaceLeaf } from 'obsidian';
+import { FileView, Modal, type TFile, type TFolder, type WorkspaceLeaf } from 'obsidian';
+import { App } from 'obsidian-test-mocks/obsidian';
 import type FolderNotesPlugin from '../../src/main';
 import {
 	createFolderNote, deleteFolderNote, detachFolderNote, extractFolderName, getFolder, getFolderNote,
@@ -99,6 +100,15 @@ describe('getFolderNote', () => {
 		expect(getFolderNote(plugin, 'Garden')?.path).toBe(notePath);
 	});
 
+	it.each([
+		['insideFolder', 'A $& B/A $& B.md'],
+		['parentFolder', 'A $& B.md'],
+	] as const)('finds the note of a folder with $& in its name in %s storage', (storageLocation, notePath) => {
+		const plugin = createPlugin({ [notePath]: '', 'A $& B/Plants.md': '' }, { storageLocation });
+
+		expect(getFolderNote(plugin, 'A $& B')?.path).toBe(notePath);
+	});
+
 	it('returns null for a folder without a note', () => {
 		const plugin = createPlugin({ 'Garden/Plants.md': '' });
 
@@ -156,6 +166,9 @@ describe('extractFolderName', () => {
 		['{{folder_name}} note', 'Garden note', 'Garden'],
 		['{{folder_name}} note', 'Garden', null],
 		['({{folder_name}})', '(Garden)', 'Garden'],
+		['x {{folder_name}} note', 'x My note book note', 'My note book'],
+		['index', 'index', null],
+		['', 'Garden', null],
 	])('with the template %s, %s gives %s', (template, fileName, folderName) => {
 		expect(extractFolderName(template, fileName)).toBe(folderName);
 	});
@@ -671,6 +684,18 @@ describe('detachFolderNote', () => {
 describe('openFolderNote', () => {
 	const files = { 'Garden/Garden.md': '', 'Yard/Yard.md': '' };
 
+	/** Adds a view that shows files or, without navigation, a pane about a file. */
+	function registerFileView(plugin: FolderNotesPlugin, type: string, navigation = true): void {
+		class TestView extends FileView {
+			navigation = navigation;
+
+			getViewType(): string {
+				return type;
+			}
+		}
+		App.fromOriginalType__(plugin.app).viewRegistry.registerView(type, (leaf) => new TestView(leaf));
+	}
+
 	function countTabs(plugin: FolderNotesPlugin): number {
 		return plugin.app.workspace.getLeavesOfType('markdown').length;
 	}
@@ -721,6 +746,54 @@ describe('openFolderNote', () => {
 
 		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
 		expect(countTabs(plugin)).toBe(tabs);
+	});
+
+	it.each(['canvas', 'base'])('goes to the tab that shows a .%s folder note', async (extension) => {
+		const notePath = `Garden/Garden.${extension}`;
+		const plugin = createPlugin(
+			{ [notePath]: '', 'Yard/Yard.md': '' }, { openInNewTab: true, focusExistingTab: true },
+		);
+		registerFileView(plugin, extension);
+		App.fromOriginalType__(plugin.app).viewRegistry.registerExtensions([extension], extension);
+		const leaf = await openInNewTab(plugin, notePath);
+		await openInNewTab(plugin, 'Yard/Yard.md');
+
+		await openFolderNote(plugin, getFile(plugin, notePath));
+
+		expect(plugin.app.workspace.activeLeaf === leaf).toBe(true);
+		expect(plugin.app.workspace.getLeavesOfType(extension)).toHaveLength(1);
+	});
+
+	it('goes to a tab that Obsidian has not loaded since it started', async () => {
+		const plugin = createPlugin(files, { openInNewTab: true, focusExistingTab: true });
+		const leaf = await openInNewTab(plugin, 'Garden/Garden.md');
+		await openInNewTab(plugin, 'Yard/Yard.md');
+		// Until it is loaded, such a tab has a placeholder for its view.
+		const { view } = leaf;
+		const viewState = leaf.getViewState();
+		leaf.view = { navigation: false } as never;
+		vi.spyOn(leaf, 'getViewState').mockReturnValue(viewState);
+		vi.spyOn(leaf, 'loadIfDeferred').mockImplementation(async () => { leaf.view = view; });
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		expect(plugin.app.workspace.activeLeaf === leaf).toBe(true);
+		expect(countTabs(plugin)).toBe(2);
+	});
+
+	it('does not take a pane about the note, such as its outline, for the note', async () => {
+		const plugin = createPlugin(files, { openInNewTab: true, focusExistingTab: true });
+		registerFileView(plugin, 'outline', false);
+		const outline = plugin.app.workspace.getLeaf('tab');
+		await outline.setViewState({ type: 'outline', state: { file: 'Garden/Garden.md' } });
+		expect((outline.view as FileView).file?.path).toBe('Garden/Garden.md');
+		await openInNewTab(plugin, 'Yard/Yard.md');
+
+		await openFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		expect(plugin.app.workspace.activeLeaf === outline).toBe(false);
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+		expect(countTabs(plugin)).toBe(2);
 	});
 
 	it('opens a new tab if no tab shows the note', async () => {
