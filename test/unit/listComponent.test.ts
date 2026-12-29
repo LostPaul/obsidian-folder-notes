@@ -85,6 +85,17 @@ describe('ListComponent', () => {
 		expect(onUpdate).toHaveBeenCalledExactlyOnceWith(['md', 'canvas']);
 	});
 
+	it('goes back to the default values again after a value was added', async () => {
+		const { list, getNames, clickReset } = createList(['base'], ['md', 'canvas']);
+		clickReset();
+		await list.addValue('base');
+
+		clickReset();
+
+		expect(getNames()).toEqual(['markdown', 'canvas']);
+		expect(list.values).toEqual(['md', 'canvas']);
+	});
+
 	it('stops reporting to a listener that was taken off', async () => {
 		const { list } = createList();
 		const onUpdate = vi.fn();

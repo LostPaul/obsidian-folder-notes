@@ -6,7 +6,7 @@ import {
 	TFile,
 	Keymap,
 	type TAbstractFile,
-	type MarkdownView,
+	type WorkspaceLeaf,
 } from 'obsidian';
 import DeleteConfirmationModal from '../modals/DeleteConfirmation';
 import {
@@ -256,17 +256,7 @@ export async function openFolderNote(
 	}
 
 	// Try to find an existing tab with this file open
-	let foundLeaf = null;
-	if (focusExistingTab && file instanceof TFile) {
-		plugin.app.workspace.iterateAllLeaves((leaf) => {
-			if (
-				leaf.getViewState().type === 'markdown' &&
-				(leaf.view as MarkdownView).file?.path === path
-			) {
-				foundLeaf = leaf;
-			}
-		});
-	}
+	const foundLeaf = focusExistingTab ? await findLeafWithFile(plugin, path) : null;
 
 	if (foundLeaf) {
 		plugin.app.workspace.setActiveLeaf(foundLeaf, { focus: true });
@@ -277,6 +267,21 @@ export async function openFolderNote(
 			await leaf.openFile(file);
 		}
 	}
+}
+
+async function findLeafWithFile(plugin: FolderNotesPlugin, path: string): Promise<WorkspaceLeaf | null> {
+	const leaves: WorkspaceLeaf[] = [];
+	plugin.app.workspace.iterateAllLeaves((leaf) => {
+		if (leaf.getViewState().state?.file === path) leaves.push(leaf);
+	});
+
+	for (const leaf of leaves) {
+		// Since Obsidian 1.7.2 a tab restored at startup gets its view only once it is shown.
+		await leaf.loadIfDeferred?.();
+		// Panes about a file, such as its outline and backlinks, name the file too, but have no navigation.
+		if (leaf.view.navigation) return leaf;
+	}
+	return null;
 }
 
 export async function deleteFolderNote(
@@ -301,18 +306,15 @@ export async function deleteFolderNote(
 
 export function extractFolderName(template: string, changedFileName: string): string | null {
 	const [prefix, suffix] = template.split('{{folder_name}}');
+	// A fixed name, without the folder name in it.
+	if (suffix === undefined) return null;
 	if (prefix.trim() === '' && suffix.trim() === '') {
 		return changedFileName;
 	}
 	if (!changedFileName.startsWith(prefix) || !changedFileName.endsWith(suffix)) {
 		return null;
 	}
-	if (changedFileName.startsWith(prefix) && prefix.trim() !== '') {
-		return changedFileName.slice(prefix.length).replace(suffix, '');
-	} else if (changedFileName.endsWith(suffix) && suffix.trim() !== '') {
-		return changedFileName.slice(0, -suffix.length);
-	}
-	return null;
+	return changedFileName.slice(prefix.length, changedFileName.length - suffix.length);
 }
 
 function findFolderNoteFile(
@@ -483,7 +485,7 @@ function resolveFileName(
 	const templateName = oldFolderNoteName ?? plugin.settings.folderNoteName;
 	if (!templateName) return null;
 	const nameSource = file ? file.basename : folder.name;
-	return templateName.replace('{{folder_name}}', nameSource);
+	return templateName.replace('{{folder_name}}', () => nameSource);
 }
 
 function adjustFolderPathForStorage(

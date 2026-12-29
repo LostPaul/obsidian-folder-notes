@@ -13,6 +13,7 @@ import {
 import type FolderNotesPlugin from './main';
 import {
 	getFolderNote,
+	getFolderNoteName,
 	hasFolderNote,
 	createFolderNote,
 	deleteFolderNote,
@@ -258,8 +259,7 @@ export class Commands {
 						void createFolderNote(this.plugin, folderPath + '/' + text, false);
 					}
 
-					const { folderNoteName } = this.plugin.settings;
-					const fileName = folderNoteName.replace('{{folder_name}}', text);
+					const fileName = getFolderNoteName(this.plugin, text);
 					if (fileName !== text) {
 						editor.replaceSelection(`[[${fileName}]]`);
 					} else {
@@ -538,8 +538,7 @@ export class Commands {
 
 						let folder: TAbstractFile | null;
 						const folderPath = getFolderPathFromString(file.path);
-						const { folderNoteName } = this.plugin.settings;
-						const fileName = folderNoteName.replace('{{folder_name}}', text);
+						const fileName = getFolderNoteName(this.plugin, text);
 						if (folderPath === '') {
 							folder = this.plugin.app.vault.getAbstractFileByPath(text);
 							if (folder instanceof TFolder) {

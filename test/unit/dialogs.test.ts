@@ -113,6 +113,8 @@ describe('the dialog that adds a supported file type', () => {
 		const refresh = vi.fn();
 		vi.spyOn(settingsTab, 'refresh').mockImplementation(refresh);
 		const list = new ListComponent(createDiv(), supportedFileTypes);
+		// As the settings do.
+		list.on('update', (values) => { plugin.settings.supportedFileTypes = values as string[]; });
 		new AddSupportedFileModal(plugin.app, plugin, settingsTab, list).open();
 		return { plugin, inputEl: getDialog()!.find('input') as HTMLInputElement, refresh };
 	}
