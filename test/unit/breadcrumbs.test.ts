@@ -207,6 +207,10 @@ describe('clicking a folder in the path above a note', () => {
 		return reveals;
 	}
 
+	function excludeFolder(plugin: FolderNotesPlugin, rule: Partial<ExcludedFolder>): void {
+		plugin.settings.excludeFolders.push(Object.assign(new ExcludedFolder('Garden', 0, undefined, plugin), rule));
+	}
+
 	it.each([
 		['desktop', false],
 		['mobile', true],
@@ -274,5 +278,51 @@ describe('clicking a folder in the path above a note', () => {
 
 		expect(getFilePaths(plugin)).toContain('Garden/Garden.md');
 		expect(plugin.app.workspace.getActiveFile()?.path).toBe('Garden/Garden.md');
+		expect(header.revealed).toEqual([]);
+	});
+
+	it.each([
+		['without a modifier', {}, false],
+		['without a modifier, after the path was updated', {}, true],
+		['with Alt, if that does not create folder notes', { altKey: true }, false],
+	])('is left to Obsidian once the folder note is deleted, %s', async (_, modifiers, updatePath) => {
+		const { header, plugin } = await openNote('Garden/Tools.md', { altKey: false });
+		await plugin.app.vault.delete(plugin.app.vault.getAbstractFileByPath('Garden/Garden.md')!);
+		if (updatePath) plugin.app.workspace.trigger('layout-change');
+
+		await click(header.breadcrumbs[0], modifiers);
+
+		expect(getFilePaths(plugin)).not.toContain('Garden/Garden.md');
+		expect(plugin.app.workspace.getActiveFile()).toBeNull();
+		expect(header.revealed).toEqual(['Garden']);
+	});
+
+	it('is left to Obsidian once the folder is excluded from folder notes', async () => {
+		const { header, plugin } = await openNote('Garden/Tools.md');
+		excludeFolder(plugin, { disableFolderNote: true });
+
+		await click(header.breadcrumbs[0]);
+
+		expect(plugin.app.workspace.getActiveFile()).toBeNull();
+		expect(header.revealed).toEqual(['Garden']);
+	});
+
+	it.each([
+		['for all folders', { enableCollapsing: true }, false],
+		['for this folder', {}, true],
+	])('also reveals the folder if collapsing is on %s', async (_, settings, enableForFolder) => {
+		const { header, plugin } = await openNote('Garden/Tools.md', {
+			...settings, openSidebar: { desktop: true, mobile: false },
+		});
+		if (enableForFolder) excludeFolder(plugin, { disableFolderNote: false, enableCollapsing: true });
+		// Obsidian reports a layout change often while the same path is shown.
+		plugin.app.workspace.trigger('layout-change');
+		const reveals = watchReveals(plugin);
+
+		await click(header.breadcrumbs[0]);
+
+		expect(plugin.app.workspace.getActiveFile()?.path).toBe('Garden/Garden.md');
+		expect(header.revealed).toEqual(['Garden']);
+		expect(reveals).toEqual(['Garden/Garden.md']);
 	});
 });

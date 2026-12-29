@@ -8,54 +8,45 @@ import {
 } from '../functions/styleFunctions';
 
 
-
-export async function handleViewHeaderClick(
-	event: MouseEvent,
-	plugin: FolderNotesPlugin,
-): Promise<void> {
+/**
+ * Handles a click on a folder in the path above a note, before Obsidian does.
+ *
+ * The event is only stopped if the plugin handles the click, so it has to be decided synchronously. Otherwise
+ * Obsidian gets the original click and reveals the folder.
+ */
+export function handleViewHeaderClick(event: MouseEvent, plugin: FolderNotesPlugin): void {
 	if (!plugin.settings.openFolderNoteOnClickInPath) return;
-	event.stopImmediatePropagation();
-	event.preventDefault();
-	event.stopPropagation();
 	const { targetNode } = event;
 	if (!targetNode?.instanceOf(HTMLElement)) return;
 
 	const folderPath = targetNode.getAttribute('data-path');
-	if (!folderPath) { return; }
+	if (!folderPath) return;
 
-	if (await isExcludedFolder(event, plugin, folderPath)) return;
+	const excludedFolder = getExcludedFolder(plugin, folderPath, true);
+	if (excludedFolder?.disableFolderNote) return;
 
 	const folderNote = getFolderNote(plugin, folderPath);
 	if (folderNote) {
-		await openFolderNote(plugin, folderNote, event).then(() =>
-			handleFolderNoteReveal(plugin, folderNote),
-		);
-		return;
-	} else if (event.altKey || Keymap.isModEvent(event) === 'tab') {
-		if (await handleFolderNoteCreation(event, plugin, folderPath)) return;
+		// With collapsing on, Obsidian reveals the folder too.
+		if (!excludedFolder?.enableCollapsing && !plugin.settings.enableCollapsing) stopEvent(event);
+		void openFolderNote(plugin, folderNote, event).then(() => handleFolderNoteReveal(plugin, folderNote));
+	} else if (shouldCreateFolderNote(event, plugin)) {
+		stopEvent(event);
+		void handleFolderNoteCreation(plugin, folderPath);
 	}
-	targetNode.onclick = null;
-	targetNode.click();
 }
 
-async function isExcludedFolder(
-	event: MouseEvent,
-	plugin: FolderNotesPlugin,
-	folderPath: string,
-): Promise<boolean> {
-	const excludedFolder = getExcludedFolder(plugin, folderPath, true);
-	if (excludedFolder?.disableFolderNote) {
-		(event.target as HTMLElement).onclick = null;
-		(event.target as HTMLElement).click();
-		return true;
-	} else if (excludedFolder?.enableCollapsing || plugin.settings.enableCollapsing) {
-		(event.target as HTMLElement).onclick = null;
-		(event.target as HTMLElement).click();
-	}
-	return false;
+function stopEvent(event: MouseEvent): void {
+	event.preventDefault();
+	event.stopImmediatePropagation();
 }
 
-async function handleFolderNoteReveal(plugin: FolderNotesPlugin, folderNote: TFile): Promise<void> {
+function shouldCreateFolderNote(event: MouseEvent, plugin: FolderNotesPlugin): boolean {
+	const usedCtrl = Platform.isMacOS ? event.metaKey : event.ctrlKey;
+	return (plugin.settings.altKey && event.altKey) || (usedCtrl && Keymap.isModEvent(event) === 'tab');
+}
+
+function handleFolderNoteReveal(plugin: FolderNotesPlugin, folderNote: TFile): void {
 	const fileExplorerPlugin = plugin.app.internalPlugins.getEnabledPluginById('file-explorer');
 	if (fileExplorerPlugin && Platform.isMobile && plugin.settings.openSidebar.mobile) {
 		const OPEN_SIDEBAR_DELAY = 200;
@@ -65,18 +56,8 @@ async function handleFolderNoteReveal(plugin: FolderNotesPlugin, folderNote: TFi
 	}
 }
 
-async function handleFolderNoteCreation(
-	event: MouseEvent,
-	plugin: FolderNotesPlugin,
-	folderPath: string,
-): Promise<boolean> {
-	const usedCtrl = Platform.isMacOS ? event.metaKey : event.ctrlKey;
-	if ((plugin.settings.altKey && event.altKey) ||
-		(usedCtrl && Keymap.isModEvent(event) === 'tab')) {
-		await createFolderNote(plugin, folderPath, true, undefined, true);
-		void addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
-		removeCSSClassFromFileExplorerEL(folderPath, 'has-not-folder-note', false, plugin);
-		return true;
-	}
-	return false;
+async function handleFolderNoteCreation(plugin: FolderNotesPlugin, folderPath: string): Promise<void> {
+	await createFolderNote(plugin, folderPath, true, undefined, true);
+	void addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
+	removeCSSClassFromFileExplorerEL(folderPath, 'has-not-folder-note', false, plugin);
 }
