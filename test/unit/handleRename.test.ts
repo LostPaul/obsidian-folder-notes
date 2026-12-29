@@ -139,6 +139,23 @@ describe('renaming a folder note', () => {
 			expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Yard/Tools.md']);
 		});
 	});
+
+	it('takes the rename back if renaming the folder fails', async () => {
+		const plugin = createRenamingPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		const renameFile = plugin.app.fileManager.renameFile.bind(plugin.app.fileManager);
+		vi.spyOn(plugin.app.fileManager, 'renameFile').mockImplementation((file, newPath) => {
+			if (newPath === 'Yard') {
+				return Promise.reject(new Error("EBUSY: resource busy or locked, rename 'Garden' -> 'Yard'"));
+			}
+			return renameFile(file, newPath);
+		});
+
+		await rename(plugin, 'Garden/Garden.md', 'Garden/Yard.md');
+
+		await vi.waitFor(() => {
+			expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Garden/Plants.md']);
+		});
+	});
 });
 
 describe('moving a note', () => {
