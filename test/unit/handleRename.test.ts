@@ -356,6 +356,18 @@ describe('moving a note', () => {
 		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
 	});
 
+	it('does not highlight a folder whose folder note is detached', async () => {
+		const { explorer, plugin } = createMarkingPlugin({ 'Garden/Plants.md': '', 'Projects/Garden.md': '' });
+		exclude(plugin, 'Garden', { detached: true, disableFolderNote: true });
+		const note = plugin.app.vault.getFileByPath('Projects/Garden.md')!;
+		await plugin.app.workspace.getLeaf().openFile(note);
+
+		await rename(plugin, 'Projects/Garden.md', 'Garden/Garden.md');
+
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+		expect(explorer.getClasses('Garden')).not.toContain('fn-is-active');
+	});
+
 	it('takes the mark from its old folder to the new one in parentFolder storage', async () => {
 		const { explorer, plugin } = createMarkingPlugin({
 			'Old/Garden.md': '', 'Old/Garden/Plants.md': '', 'New/Garden/Tools.md': '',
@@ -377,7 +389,9 @@ describe('moving a note', () => {
 		await rename(plugin, 'Plants/Garden.md', 'Garden/Garden.md');
 
 		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getParentClasses('Garden')).not.toContain('only-has-folder-note');
 		expect(explorer.getClasses('Plants')).toContain('has-folder-note');
+		expect(explorer.getParentClasses('Plants')).toContain('only-has-folder-note');
 	});
 
 	it.each([
