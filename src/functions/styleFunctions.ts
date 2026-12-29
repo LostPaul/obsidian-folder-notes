@@ -17,6 +17,12 @@ export function refreshAllFolderStyles(forceReload = false, plugin: FolderNotesP
 	if (!fileExplorer) { return; }
 	if (plugin.activeFileExplorer === fileExplorer && !forceReload) { return; }
 	plugin.activeFileExplorer = fileExplorer;
+	// A file that is no longer a folder note belongs to no folder below, so its mark has to go first.
+	plugin.app.vault.getFiles().forEach((file) => {
+		if (fileExplorer.view?.fileItems?.[file.path]?.selfEl?.hasClass('is-folder-note')) {
+			unmarkFileAsFolderNote(file, plugin);
+		}
+	});
 	plugin.app.vault.getAllLoadedFiles().forEach((file) => {
 		if (file instanceof TFolder) {
 			void updateCSSClassesForFolder(file.path, plugin);

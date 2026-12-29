@@ -84,8 +84,8 @@ function flattenPages(settingsTab: SettingsTab, items: SettingDefinitionItem[]):
 /** Creates the settings, without showing them. */
 export function createSettingsTab(plugin: FolderNotesPlugin): SettingsTab {
 	const settingsTab = new SettingsTab(plugin.app, plugin);
-	// Obsidian sets the first one. The in-memory settings throw on a property that was never set.
-	Object.assign(settingsTab, { plugin, showFolderNameInTabTitleSetting: undefined });
+	// Obsidian sets this. The in-memory settings throw on a property that was never set.
+	settingsTab.plugin = plugin;
 	plugin.settingsTab = settingsTab;
 	const plugins = Object.keys(plugin.app).includes('plugins') ? plugin.app.plugins : {};
 	Object.assign(plugin.app, { plugins: { getPlugin: () => null, ...plugins } });
