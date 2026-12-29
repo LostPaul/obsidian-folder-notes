@@ -8,6 +8,8 @@ import { updateCSSClassesForFolder } from '../functions/styleFunctions';
 let fileExplorerMutationObserver: MutationObserver | null = null;
 let observedExplorer: HTMLElement | null = null;
 let reconcileTimeout: number | null = null;
+/** The folders in the path above a note that have a click handler already. */
+const clickableBreadcrumbs = new WeakSet<HTMLElement>();
 
 export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 	// Run once on initial layout
@@ -301,9 +303,10 @@ async function updateFolderNamesInPath(
 		}
 		breadcrumb.classList.add('has-folder-note');
 		breadcrumb?.setAttribute('data-path', path.slice(0, -TRAILING_SLASH_LENGTH));
-		if (!breadcrumb.onclick) {
+		if (!clickableBreadcrumbs.has(breadcrumb)) {
+			clickableBreadcrumbs.add(breadcrumb);
 			breadcrumb.addEventListener('click', (e) => {
-				void handleViewHeaderClick(e, plugin);
+				handleViewHeaderClick(e, plugin);
 			}, { capture: true });
 		}
 
