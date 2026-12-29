@@ -31,6 +31,7 @@ import {
 } from './functions/styleFunctions';
 import { getExcludedFolder } from './ExcludeFolders/functions/folderFunctions';
 import { getFileExplorer } from './functions/utils';
+import { patchMethod } from './functions/patchMethod';
 import { FOLDER_OVERVIEW_VIEW, FolderOverviewView } from './obsidian-folder-overview/src/view';
 import { registerOverviewCommands } from './obsidian-folder-overview/src/Commands';
 import { updateOverviewView, updateViewDropdown } from './obsidian-folder-overview/src/main';
@@ -39,7 +40,7 @@ import { updateAllOverviews } from './obsidian-folder-overview/src/utils/functio
 import { getApi, type FolderNotesApi } from './api';
 
 interface FileExplorerPluginLike extends Plugin {
-	revealInFolder: (file: TAbstractFile) => void;
+	revealInFolder: (file: TAbstractFile) => unknown;
 }
 
 interface DragManagerLike {
@@ -54,8 +55,8 @@ interface ClipboardManagerLike {
 	app: App & {
 		dragManager?: DragManagerLike;
 	};
-	handleDragOver: (evt: DragEvent, ...args: unknown[]) => void;
-	handleDrop: (evt: DragEvent, ...args: unknown[]) => void;
+	handleDragOver: (evt: DragEvent, ...args: unknown[]) => unknown;
+	handleDrop: (evt: DragEvent, ...args: unknown[]) => unknown;
 }
 
 interface EditModeLike {
@@ -65,10 +66,6 @@ interface EditModeLike {
 interface ViewWithEditModes {
 	editMode?: EditModeLike;
 	sourceMode?: EditModeLike;
-}
-
-interface ActiveEditorLike {
-	editMode?: EditModeLike;
 }
 
 const OVERVIEW_UPDATE_DEBOUNCE_MS = 2000;
@@ -96,6 +93,7 @@ export default class FolderNotesPlugin extends Plugin {
 	// handler, so the MutationObserver in handleOverviewBlock doesn't add a listener per mutation.
 	private overviewEditHandlers: WeakMap<Node, () => void> = new WeakMap();
 	private fileExplorerClickComponents: Map<Document, Component> = new Map();
+	private isEditorDropPatched = false;
 	private updateAllOverviewsDebounced = debounce(() => {
 		void updateAllOverviews(this);
 	}, OVERVIEW_UPDATE_DEBOUNCE_MS, true);
@@ -275,9 +273,10 @@ export default class FolderNotesPlugin extends Plugin {
 			return new FolderOverviewView(leaf, this);
 		});
 
-		this.app.workspace.on('layout-change', () => {
+		this.registerEvent(this.app.workspace.on('layout-change', () => {
 			this.tabManager.updateTabs();
-		});
+			this.patchEditorDrop();
+		}));
 
 		if (this.app.plugins.getPlugin('obsidian-front-matter-title-plugin')) {
 			this.fmtpHandler = new FrontMatterTitlePluginHandler(this);
@@ -285,95 +284,76 @@ export default class FolderNotesPlugin extends Plugin {
 		this.tabManager = new TabManager(this);
 		this.tabManager.updateTabs();
 
-		const fileExplorerPlugin = this.app.internalPlugins.getEnabledPluginById('file-explorer');
-		if (fileExplorerPlugin) {
-			const fileExplorerInstance = fileExplorerPlugin as unknown as FileExplorerPluginLike;
-			const originalRevealInFolder =
-				fileExplorerInstance.revealInFolder.bind(fileExplorerInstance);
-			fileExplorerInstance.revealInFolder = (file: TAbstractFile): void => {
-				if (file instanceof TFile) {
-					const folder = getFolder(this, file);
-					if (folder instanceof TFolder) {
-						const folderNote = getFolderNote(this, folder.path);
-						if (!folderNote || folderNote.path !== file.path) {
-							originalRevealInFolder(file);
-							return;
-						}
-						const excludedFolder = getExcludedFolder(this, folder.path, true);
-						if (
-							!this.settings.hideFolderNote ||
-							excludedFolder?.showFolderNote ||
-							excludedFolder?.disableFolderNote
-						) {
-							originalRevealInFolder(file);
-							return;
-						}
-						originalRevealInFolder(folder);
-						return;
-					}
-				}
-				if (file instanceof TFolder || file instanceof TFile) {
-					originalRevealInFolder(file);
-					return;
-
-				}
-			};
-		}
-
-		const leaf = this.app.workspace.getLeavesOfType('markdown').first();
-		const view = leaf?.view;
-
-		if (!view) { return; }
-
-		const viewWithEditModes = view as ViewWithEditModes;
-		const activeEditor = this.app.workspace.activeEditor as ActiveEditorLike | undefined;
-		const editMode = viewWithEditModes.editMode ?? viewWithEditModes.sourceMode
-			?? activeEditor?.editMode;
-
-		if (!editMode) { return; }
-
-		const { clipboardManager } = editMode;
-		const clipboardProto = Object.getPrototypeOf(clipboardManager) as ClipboardManagerLike;
-
-		const originalHandleDragOver = clipboardProto.handleDragOver;
-		const originalHandleDrop = clipboardProto.handleDrop;
-		const folderNoteOf = (folder: TFolder): TFile | null | undefined =>
-			getFolderNote(this, folder.path);
-		clipboardProto.handleDragOver = function (evt: DragEvent, ...args: unknown[]): void {
-			const { dragManager } = this.app;
-			const draggable = dragManager?.draggable;
-
-			if (draggable?.file instanceof TFolder) {
-				const folderNote = folderNoteOf(draggable.file);
-				if (folderNote) {
-					dragManager.setAction(
-						window.i18next.t('interface.drag-and-drop.insert-link-here'),
-					);
-					return;
-				}
-			}
-
-			return originalHandleDragOver.call(this, evt, ...args);
-		};
-
-		clipboardProto.handleDrop = function (evt: DragEvent, ...args: unknown[]): void {
-			const { dragManager } = this.app;
-			const draggable = dragManager?.draggable;
-
-			if (draggable?.file instanceof TFolder) {
-				const folderNote = folderNoteOf(draggable.file);
-				if (folderNote) {
-					draggable.file = folderNote;
-					draggable.type = 'file';
-				}
-			}
-
-			return originalHandleDrop.call(this, evt, ...args);
-		};
+		this.patchRevealInFolder();
+		this.patchEditorDrop();
 
 		if (this.settings.fvGlobalSettings.autoUpdateLinks) {
 			this.fvIndexDB.init(false);
 		}
+	}
+
+	/** Makes "Reveal file in navigation" show the folder of a hidden folder note. */
+	private patchRevealInFolder(): void {
+		const fileExplorerPlugin = this.app.internalPlugins.getEnabledPluginById('file-explorer');
+		if (!fileExplorerPlugin) return;
+
+		const getRevealed = (file: TAbstractFile): TAbstractFile => this.getRevealedFile(file);
+		const fileExplorer = fileExplorerPlugin as unknown as FileExplorerPluginLike;
+		patchMethod(this, fileExplorer, 'revealInFolder', (original) =>
+			function (this: FileExplorerPluginLike, file: TAbstractFile): unknown {
+				return original.call(this, getRevealed(file));
+			});
+	}
+
+	/** The folder of the file, if that is what the file explorer shows instead of it. */
+	private getRevealedFile(file: TAbstractFile): TAbstractFile {
+		if (!(file instanceof TFile) || !this.settings.hideFolderNote) return file;
+		const folder = getFolder(this, file);
+		if (!(folder instanceof TFolder)) return file;
+		if (getFolderNote(this, folder.path)?.path !== file.path) return file;
+		const excludedFolder = getExcludedFolder(this, folder.path, true);
+		if (excludedFolder?.showFolderNote || excludedFolder?.disableFolderNote) return file;
+		return folder;
+	}
+
+	/**
+	 * Makes a folder that is dropped on a note insert a link to its folder note.
+	 * All editors share the patched object, but it can only be reached through an open note.
+	 */
+	private patchEditorDrop(): void {
+		if (this.isEditorDropPatched) return;
+		const clipboardManager = this.app.workspace.getLeavesOfType('markdown')
+			.map(({ view }) => view as ViewWithEditModes)
+			.map((view) => (view.editMode ?? view.sourceMode)?.clipboardManager)
+			.find((manager) => manager);
+		if (!clipboardManager) return;
+
+		this.isEditorDropPatched = true;
+		const clipboardProto = Object.getPrototypeOf(clipboardManager) as ClipboardManagerLike;
+		const getDraggedFolderNote = (draggable: DragManagerLike['draggable']): TFile | null | undefined =>
+			draggable?.file instanceof TFolder ? getFolderNote(this, draggable.file.path) : null;
+
+		patchMethod(this, clipboardProto, 'handleDragOver', (original) =>
+			function (this: ClipboardManagerLike, evt, ...args): unknown {
+				const { dragManager } = this.app;
+				if (dragManager && getDraggedFolderNote(dragManager.draggable)) {
+					dragManager.setAction(
+						window.i18next.t('interface.drag-and-drop.insert-link-here'),
+					);
+					return undefined;
+				}
+				return original.call(this, evt, ...args);
+			});
+		patchMethod(this, clipboardProto, 'handleDrop', (original) =>
+			function (this: ClipboardManagerLike, evt, ...args): unknown {
+				const draggable = this.app.dragManager?.draggable;
+				const folderNote = getDraggedFolderNote(draggable);
+				if (draggable && folderNote) {
+					draggable.file = folderNote;
+					draggable.type = 'file';
+				}
+				return original.call(this, evt, ...args);
+			});
 	}
 
 	private revealFolderNoteInExplorer(folder: TFolder, folderNotePath: string): void {

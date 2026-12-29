@@ -6,7 +6,10 @@ import {
 	getFolderNote,
 	turnIntoFolderNote,
 } from '../functions/folderNoteFunctions';
-import { isFolderNoteAutoCreateSuppressed } from '../functions/folderNoteAutoCreate';
+import {
+	isFolderNoteAutoCreateSuppressed,
+	withFolderNoteAutoCreateSuppressed,
+} from '../functions/folderNoteAutoCreate';
 import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
 	removeCSSClassFromFileExplorerEL,
@@ -27,9 +30,9 @@ export async function handleCreate(file: TAbstractFile, plugin: FolderNotesPlugi
 	}
 
 	if (file instanceof TFile) {
-		void handleFileCreation(file, plugin);
+		await handleFileCreation(file, plugin);
 	} else if (file instanceof TFolder && plugin.settings.autoCreate) {
-		void handleFolderCreation(file, plugin);
+		await handleFolderCreation(file, plugin);
 	}
 }
 
@@ -66,9 +69,13 @@ async function createFolderForFile(file: TFile, plugin: FolderNotesPlugin): Prom
 
 	const folderPath = parent.isRoot() ? file.basename : `${parent.path}/${file.basename}`;
 	if (plugin.app.vault.getAbstractFileByPath(folderPath)) { return; }
+	// Another new file with the same name is getting this folder.
+	if (isFolderNoteAutoCreateSuppressed(plugin, folderPath)) { return; }
 
-	const newFolder = await plugin.app.vault.createFolder(folderPath);
-	void turnIntoFolderNote(plugin, file, newFolder);
+	await withFolderNoteAutoCreateSuppressed(plugin, folderPath, async () => {
+		const newFolder = await plugin.app.vault.createFolder(folderPath);
+		await turnIntoFolderNote(plugin, file, newFolder);
+	});
 }
 
 async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin): Promise<void> {
@@ -93,6 +100,5 @@ async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin):
 	const folderNote = getFolderNote(plugin, folder.path);
 	if (folderNote) return;
 
-	void createFolderNote(plugin, folder.path, openFile, undefined, true);
-	void addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
+	await createFolderNote(plugin, folder.path, openFile, undefined, true);
 }

@@ -2,7 +2,7 @@ import {
 	Modal, Platform, type MarkdownPostProcessorContext, type TAbstractFile, type TFile,
 	type Vault, type WorkspaceLeaf,
 } from 'obsidian';
-import { App, Notice, Plugin } from 'obsidian-test-mocks/obsidian';
+import { App, MarkdownEditView, Notice, Plugin } from 'obsidian-test-mocks/obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type FolderNotesPlugin from '../../src/main';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
@@ -27,6 +27,8 @@ const plugins: FolderNotesPlugin[] = [];
 
 beforeEach(() => {
 	requireApiVersion.mockReturnValue(true);
+	// An undocumented part of Obsidian that the in-memory app lacks. See setClipboardManager().
+	Object.assign(MarkdownEditView.prototype, { clipboardManager: undefined });
 });
 
 afterEach(() => {
@@ -184,13 +186,12 @@ describe('startup', () => {
 		expect(frontMatterTitle.hasListeners()).toBe(false);
 	});
 
-	it('shows the name of the folder in the tab of its folder note, also in a new tab', async () => {
+	it('shows the name of the folder in the tab of its folder note, also in a new tab, until it is turned off', async () => {
 		const plugin = createPlugin({ 'Garden/index.md': '', 'Yard/index.md': '' }, { folderNoteName: 'index' });
 		const { workspace } = plugin.app;
 		const openTab = async (path: string): Promise<HTMLElement> => {
 			const leaf = workspace.getLeaf('tab');
 			await leaf.openFile(getFile(plugin, path));
-			setClipboardManager(leaf, Object.create({}) as object);
 			return leaf.tabHeaderInnerTitleEl;
 		};
 		const gardenEl = await openTab('Garden/index.md');
@@ -201,6 +202,11 @@ describe('startup', () => {
 		const yardEl = await openTab('Yard/index.md');
 		workspace.trigger('layout-change');
 		expect(yardEl.textContent).toBe('Yard');
+
+		plugin.unload();
+		yardEl.setText('index');
+		workspace.trigger('layout-change');
+		expect(yardEl.textContent).toBe('index');
 	});
 
 	it.each([true, false])('looks for overviews only if their links are kept up to date: %s', async (
@@ -208,7 +214,6 @@ describe('startup', () => {
 	) => {
 		const init = vi.spyOn(FvIndexDB.prototype, 'init').mockReturnValue(undefined);
 		const plugin = createPlugin(files, { fvGlobalSettings: { autoUpdateLinks } });
-		await openWithClipboard(plugin);
 
 		await start(plugin);
 
@@ -630,10 +635,12 @@ describe('"Reveal file in navigation"', () => {
 		const revealed: string[] = [];
 		const fileExplorerPlugin = {
 			revealed,
-			revealInFolder(file: TAbstractFile): void {
+			revealInFolder(file: TAbstractFile): string {
 				this.revealed.push(file.path);
+				return file.path;
 			},
 		};
+		const { revealInFolder } = fileExplorerPlugin;
 		Object.assign(plugin.app, {
 			internalPlugins: {
 				getEnabledPluginById: (id: string) => id === 'file-explorer' ? fileExplorerPlugin : null,
@@ -641,9 +648,12 @@ describe('"Reveal file in navigation"', () => {
 		});
 		await start(plugin);
 
-		fileExplorerPlugin.revealInFolder(plugin.app.vault.getAbstractFileByPath(path)!);
+		const result = fileExplorerPlugin.revealInFolder(plugin.app.vault.getAbstractFileByPath(path)!);
 
 		expect(revealed).toEqual([revealedPath]);
+		expect(result).toBe(revealedPath);
+		plugin.unload();
+		expect(fileExplorerPlugin.revealInFolder).toBe(revealInFolder);
 	});
 });
 
@@ -658,7 +668,8 @@ interface Clipboard {
 	/** The calls of Obsidian's own handlers: the name, the path and the type of what is dragged, the rest. */
 	handled: unknown[][];
 	drag(draggable: Draggable | null): void;
-	drop(draggable: Draggable | null): void;
+	/** Returns what Obsidian's own handler returned. */
+	drop(draggable: Draggable | null): unknown;
 }
 
 /** Adds the undocumented part of an editor that handles what is dropped on it. */
@@ -683,9 +694,10 @@ async function openWithClipboard(plugin: FolderNotesPlugin): Promise<Clipboard> 
 			handled.push(['drag', draggable?.file?.path, draggable?.type, ...args]);
 		}
 
-		handleDrop(_: DragEvent, ...args: unknown[]): void {
+		handleDrop(_: DragEvent, ...args: unknown[]): boolean {
 			const { draggable } = this.app.dragManager;
 			handled.push(['drop', draggable?.file?.path, draggable?.type, ...args]);
+			return true;
 		}
 	}
 
@@ -701,26 +713,44 @@ async function openWithClipboard(plugin: FolderNotesPlugin): Promise<Clipboard> 
 			dragManager.draggable = draggable;
 			clipboardManager.handleDragOver({} as DragEvent, 'more');
 		},
-		drop: (draggable): void => {
+		drop: (draggable): unknown => {
 			dragManager.draggable = draggable;
-			clipboardManager.handleDrop({} as DragEvent, 'more');
+			return clipboardManager.handleDrop({} as DragEvent, 'more');
 		},
 	};
 }
 
 describe('dragging a folder into a note', () => {
-	it('inserts a link to its folder note', async () => {
+	it.each([
+		['before', async (plugin: FolderNotesPlugin): Promise<Clipboard> => {
+			const clipboard = await openWithClipboard(plugin);
+			await start(plugin);
+			return clipboard;
+		}],
+		['after', async (plugin: FolderNotesPlugin): Promise<Clipboard> => {
+			await start(plugin);
+			const clipboard = await openWithClipboard(plugin);
+			plugin.app.workspace.trigger('layout-change');
+			return clipboard;
+		}],
+	])('inserts a link to its folder note, if the first note was opened %s the start', async (_, open) => {
 		const plugin = createPlugin(files);
-		const { actions, drag, drop, handled } = await openWithClipboard(plugin);
-		await start(plugin);
+		const { actions, drag, drop, handled } = await open(plugin);
 		const file = plugin.app.vault.getFolderByPath('Garden');
 
 		drag({ file, type: 'folder' });
 		expect(actions).toEqual(['interface.drag-and-drop.insert-link-here']);
 		expect(handled).toEqual([]);
 
+		// Later changes of the layout must not add another handler.
+		plugin.app.workspace.trigger('layout-change');
+		expect(drop({ file, type: 'folder' })).toBe(true);
+		expect(handled.splice(0)).toEqual([['drop', 'Garden/Garden.md', 'file', 'more']]);
+
+		plugin.unload();
+		drag({ file, type: 'folder' });
 		drop({ file, type: 'folder' });
-		expect(handled).toEqual([['drop', 'Garden/Garden.md', 'file', 'more']]);
+		expect(handled).toEqual([['drag', 'Garden', 'folder', 'more'], ['drop', 'Garden', 'folder', 'more']]);
 	});
 
 	it.each([
@@ -750,6 +780,20 @@ describe('a change in the vault', () => {
 		await plugin.app.vault.createFolder('Shed');
 
 		await vi.waitFor(() => expect(getFilePaths(plugin)).toContain('Shed/Shed.md'));
+	});
+
+	it('shows a notice if the folder note of a new folder cannot be created', async () => {
+		const logError = vi.spyOn(console, 'error').mockReturnValue(undefined);
+		const showNotice = vi.spyOn(Notice.prototype, 'constructor__');
+		const plugin = createPlugin(files, { autoCreate: true });
+		await start(plugin);
+		const error = new Error('No space left');
+		vi.spyOn(plugin.app.vault, 'create').mockRejectedValue(error);
+
+		await plugin.app.vault.createFolder('Shed');
+
+		await vi.waitFor(() => expect(showNotice).toHaveBeenCalledWith('Error handling file creation', undefined));
+		expect(logError).toHaveBeenCalledExactlyOnceWith(error);
 	});
 
 	it('renames the folder of a renamed folder note', async () => {
