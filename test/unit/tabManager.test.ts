@@ -30,11 +30,12 @@ describe('the tab title of a folder note with a fixed name', () => {
 		expect(getTitles()).toEqual(['Garden', 'Plants', 'Yard']);
 	});
 
-	it('is the name of the file again after a reset', async () => {
+	it('is the name of the file again after the setting is turned off', async () => {
 		const plugin = createPlugin(files, { folderNoteName: 'index' });
 		const getTitles = await openTabs(plugin, Object.keys(files));
 		plugin.tabManager.updateTabs();
 
+		plugin.settings.tabManagerEnabled = false;
 		plugin.tabManager.resetTabs();
 
 		expect(getTitles()).toEqual(['index', 'Plants', 'index']);
@@ -67,5 +68,32 @@ describe('the tab title of a folder note with a fixed name', () => {
 		plugin.tabManager.updateTab('Garden');
 
 		expect(getTitles()).toEqual(['index', 'Plants', 'index']);
+	});
+});
+
+describe('the tab title of a note that is not a folder note', () => {
+	it('stays if its name only looks like the name of a folder note', async () => {
+		const paths = ['Garden/Note Garden.md', 'Garden/Note Rose.md'];
+		const plugin = createPlugin(
+			Object.fromEntries(paths.map((path) => [path, ''])),
+			{ folderNoteName: 'Note {{folder_name}}' },
+		);
+		const getTitles = await openTabs(plugin, paths);
+
+		plugin.tabManager.updateTabs();
+
+		expect(getTitles()).toEqual(['Garden', 'Note Rose']);
+	});
+
+	it('stays if a file of another type is the folder note', async () => {
+		const plugin = createPlugin(
+			{ 'Garden/index.canvas': '{}', 'Garden/index.md': '' },
+			{ folderNoteName: 'index', folderNoteType: '.canvas' },
+		);
+		const getTitles = await openTabs(plugin, ['Garden/index.md']);
+
+		plugin.tabManager.updateTabs();
+
+		expect(getTitles()).toEqual(['index']);
 	});
 });

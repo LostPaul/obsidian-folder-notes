@@ -12,6 +12,7 @@ import { enableFrontMatterTitle } from './enableFrontMatterTitle';
 
 const files = {
 	'Garden/Garden.md': '', 'Garden/Plants/Rose.md': '', 'Garden/Tools.md': '', 'Rake.md': '',
+	'Garden/Plants/Garden.md': '', 'Yard/Shed.md': '', 'Shed/Shed.md': '',
 };
 
 beforeEach(() => {
@@ -133,12 +134,29 @@ describe('the path above a note', () => {
 		expect(hidesTitle(header)).toBe(false);
 	});
 
-	it('shows the title of a note at the vault root after a folder note', async () => {
+	it.each([
+		['at the vault root', 'Rake.md'],
+		['in a folder without a folder note', 'Yard/Shed.md'],
+		['in a subfolder, named like the folder note above it', 'Garden/Plants/Garden.md'],
+	])('shows the title of a note %s after a folder note', async (_, path) => {
 		const { header, open } = await openNote('Garden/Garden.md');
+		expect(hidesTitle(header)).toBe(true);
 
-		await open('Rake.md');
+		await open(path);
 
-		expect([...header.containerEl.classList]).not.toContain('hide-folder-note-title-in-path');
+		expect(hidesTitle(header)).toBe(false);
+	});
+
+	it('shows the title of a note in an excluded folder after a folder note', async () => {
+		const { header, open } = await openNote('Garden/Garden.md', {}, (plugin) => {
+			const excluded = new ExcludedFolder('Shed', 0, undefined, plugin);
+			plugin.settings.excludeFolders.push(Object.assign(excluded, { disableFolderNote: true }));
+		});
+		expect(hidesTitle(header)).toBe(true);
+
+		await open('Shed/Shed.md');
+
+		expect(hidesTitle(header)).toBe(false);
 	});
 
 	it.each([

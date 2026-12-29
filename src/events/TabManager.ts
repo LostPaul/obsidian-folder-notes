@@ -1,6 +1,6 @@
 import type FolderNotesPlugin from '../main';
 import { EditableFileView, TFolder, type App } from 'obsidian';
-import { getFolder, getFolderNote } from '../functions/folderNoteFunctions';
+import { getFolderNote, getFolderNoteFolder } from '../functions/folderNoteFunctions';
 export class TabManager {
 	plugin: FolderNotesPlugin;
 	app: App;
@@ -9,9 +9,8 @@ export class TabManager {
 		this.app = plugin.app;
 	}
 
+	/** Shows the file names again. Not limited to `isEnabled()`: it runs when the setting was just turned off. */
 	resetTabs(): void {
-		if (!this.isEnabled()) return;
-
 		this.app.workspace.iterateAllLeaves((leaf) => {
 			if (!(leaf.view instanceof EditableFileView)) return;
 			const file = leaf.view?.file;
@@ -26,8 +25,8 @@ export class TabManager {
 			if (!(leaf.view instanceof EditableFileView)) return;
 			const file = leaf.view?.file;
 			if (!file) return;
-			const folder = getFolder(this.plugin, file);
-			if (!folder) return;
+			const folder = getFolderNoteFolder(this.plugin, file.path);
+			if (!folder || getFolderNote(this.plugin, folder.path)?.path !== file.path) return;
 			leaf.tabHeaderInnerTitleEl.setText(folder.name);
 		});
 	}
