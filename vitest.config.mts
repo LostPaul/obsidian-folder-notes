@@ -14,6 +14,6 @@ export default defineConfig({
 		},
 		environment: 'jsdom',
 		include: ['test/unit/**/*.test.ts'],
-		setupFiles: ['obsidian-test-mocks/vitest-setup'],
+		setupFiles: ['obsidian-test-mocks/vitest-setup', 'test/unit/clearTimersAtEnd.ts'],
 	},
 });
