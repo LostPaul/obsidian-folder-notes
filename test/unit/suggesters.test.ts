@@ -43,6 +43,15 @@ describe('FolderSuggest', () => {
 		expect(getShown(createSuggest(true), 'gard')).toEqual(['Garden', 'Garden/Shed']);
 	});
 
+	it('finds a folder behind more than a hundred files', async () => {
+		const FILE_COUNT = 150;
+		const notes = Array.from({ length: FILE_COUNT }, (_, i): [string, string] => [`Note ${i}.md`, '']);
+		const plugin = createPlugin(Object.fromEntries(notes));
+		await plugin.app.vault.createFolder('Zoo');
+
+		expect(getShown(new FolderSuggest(createEl('input'), plugin, false), 'zoo')).toEqual(['Zoo']);
+	});
+
 	it('puts the chosen folder into the field and closes', () => {
 		const suggest = createSuggest(false);
 		const onInput = vi.fn();
@@ -105,6 +114,20 @@ describe('TemplateSuggest', () => {
 		expect(getShown(suggest, '')).toEqual([
 			'You need to set the Templates folder in the Templater settings first.',
 		]);
+	});
+
+	it('changes nothing when the hint about Templater is chosen', async () => {
+		const { plugin, suggest } = createSuggest({ templater: { folder: 'Gone' } });
+		plugin.settings.templatePath = 'Templates/Note.md';
+		suggest.inputEl.value = 'No';
+		const close = vi.spyOn(suggest, 'close');
+
+		suggest.selectSuggestion(suggest.getSuggestions('No')[0]);
+
+		expect(suggest.inputEl.value).toBe('No');
+		expect(plugin.settings.templatePath).toBe('Templates/Note.md');
+		expect(await plugin.loadData()).toEqual({});
+		expect(close).toHaveBeenCalledOnce();
 	});
 
 	it('saves the chosen template, and shows its name in the field', async () => {

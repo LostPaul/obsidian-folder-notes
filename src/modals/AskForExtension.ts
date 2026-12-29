@@ -36,8 +36,12 @@ export class AskForExtensionModal extends FuzzySuggestModal<string> {
 		return item;
 	}
 
-	onChooseItem(item: string, _evt: MouseEvent | KeyboardEvent): void {
+	onClose(): void {
+		super.onClose();
 		this.plugin.askModalCurrentlyOpen = false;
+	}
+
+	onChooseItem(item: string, _evt: MouseEvent | KeyboardEvent): void {
 		this.extension = '.' + item;
 		void createFolderNote(
 			this.plugin,
@@ -47,6 +51,5 @@ export class AskForExtensionModal extends FuzzySuggestModal<string> {
 			this.useModal,
 			this.existingNote,
 		);
-		this.close();
 	}
 }

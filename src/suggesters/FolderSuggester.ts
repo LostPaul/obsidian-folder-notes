@@ -18,9 +18,7 @@ export class FolderSuggest extends AbstractInputSuggest<TFolder> {
 	getSuggestions(input_str: string): TFolder[] {
 		const folders: TFolder[] = [];
 		const lower_input_str = input_str.toLowerCase();
-		const MAX_FILE_SUGGESTIONS = 100;
-		const files = this.plugin.app.vault.getAllLoadedFiles().slice(0, MAX_FILE_SUGGESTIONS);
-		files.forEach((folder: TAbstractFile) => {
+		this.plugin.app.vault.getAllLoadedFiles().forEach((folder: TAbstractFile) => {
 			if (
 				folder instanceof TFolder &&
 				folder.path.toLowerCase().includes(lower_input_str) &&

@@ -1,4 +1,4 @@
-import { Modal, Setting, Notice, type App } from 'obsidian';
+import { Modal, Setting, Notice, type App, type TextComponent } from 'obsidian';
 import type { SettingsTab } from '../settings/SettingsTab';
 import type FolderNotesPlugin from '../main';
 import type { ListComponent } from '../functions/ListComponent';
@@ -6,58 +6,59 @@ import type { ListComponent } from '../functions/ListComponent';
 export default class AddSupportedFileModal extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
-	name: string;
 	list: ListComponent;
 	settingsTab: SettingsTab;
+	private nameInput!: TextComponent;
 	constructor(app: App, plugin: FolderNotesPlugin, settingsTab: SettingsTab, list: ListComponent) {
 		super(app);
 		this.plugin = plugin;
 		this.app = app;
-		this.name = '';
 		this.list = list;
 		this.settingsTab = settingsTab;
 	}
 
 	onOpen(): void {
 		const { contentEl } = this;
-		// close when user presses enter
-		contentEl.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter') {
-				this.close();
-			}
-		});
 		contentEl.createEl('h2', { text: 'Extension name' });
 		new Setting(contentEl)
 			.setName('Enter the name of the extension (only the short form, e.g. "md")')
-			.addText((text) =>
-				text
-					.setValue('')
-					.onChange(async (value) => {
-						if (value.trim() !== '') {
-							this.name = value.trim();
-						}
-					}),
-			);
+			.addText((text) => {
+				this.nameInput = text;
+				text.inputEl.addEventListener('keydown', (e) => {
+					if (e.key !== 'Enter') return;
+					e.preventDefault();
+					this.addFileType();
+				});
+			});
+
+		const buttonContainer = contentEl.createDiv({ cls: 'modal-button-container' });
+		buttonContainer.createEl('button', { text: 'Add', cls: 'mod-cta' })
+			.addEventListener('click', () => this.addFileType());
+		buttonContainer.createEl('button', { text: 'Cancel', cls: 'mod-cancel' })
+			.addEventListener('click', () => this.close());
 	}
+
 	onClose(): void {
-		if (this.name.toLocaleLowerCase() === 'markdown') {
-			this.name = 'md';
+		this.contentEl.empty();
+		// Also resets the dropdown that opened the dialog.
+		this.settingsTab.refresh();
+	}
+
+	private addFileType(): void {
+		let extension = this.nameInput.getValue().trim().replace(/^\.+/, '').toLowerCase();
+		if (extension === 'markdown') {
+			extension = 'md';
 		}
-		const { contentEl } = this;
-		if (this.name === '') {
-			contentEl.empty();
-			this.settingsTab.refresh();
-		} else if (this.plugin.settings.supportedFileTypes.includes(this.name.toLowerCase())) {
+
+		if (this.plugin.settings.supportedFileTypes.includes(extension)) {
 			new Notice('This extension is already supported');
 			return;
-		} else {
-			// Run async operations without returning a Promise from onClose
-			void (async (): Promise<void> => {
-				await this.list.addValue(this.name.toLowerCase());
-				this.settingsTab.refresh();
-				await this.plugin.saveSettings();
-				contentEl.empty();
-			})();
 		}
+
+		if (extension !== '') {
+			void this.list.addValue(extension);
+			void this.plugin.saveSettings();
+		}
+		this.close();
 	}
 }

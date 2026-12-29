@@ -1,28 +1,20 @@
 import BackupWarningModal from './BackupWarning';
-import type FolderNotesPlugin from '../../main';
 import { Setting } from 'obsidian';
 
 export default class RenameFolderNotesModal extends BackupWarningModal {
-	constructor(
-		plugin: FolderNotesPlugin,
-		title: string,
-		description: string,
-		callback: (oldMethod: string) => void,
-		args: [string],
-	) {
-		super(plugin, title, description, callback, args);
-	}
+	private oldName = this.plugin.settings.oldFolderNoteName ?? '';
+	private newName = this.plugin.settings.folderNoteName;
 
-	insertCustomHtml(): void {
+	protected insertCustomHtml(): void {
 		const { contentEl } = this;
 		new Setting(contentEl)
 			.setName('Old folder note name')
 			.setDesc('Every folder note that matches this name will be renamed to the new folder note name.')
 			.addText((text) => text
 				.setPlaceholder('Enter the old folder note name')
-				.setValue(this.plugin.settings.oldFolderNoteName || '')
-				.onChange(async (value) => {
-					this.plugin.settings.oldFolderNoteName = value;
+				.setValue(this.oldName)
+				.onChange((value) => {
+					this.oldName = value;
 				}),
 			);
 
@@ -31,11 +23,19 @@ export default class RenameFolderNotesModal extends BackupWarningModal {
 			.setDesc('Every folder note that matches the old folder note name will be renamed to this name.')
 			.addText((text) => text
 				.setPlaceholder('Enter the new folder note name')
-				.setValue(this.plugin.settings.folderNoteName || '')
-				.onChange(async (value) => {
-					this.plugin.settings.folderNoteName = value;
-					this.plugin.settingsTab.refresh();
+				.setValue(this.newName)
+				.onChange((value) => {
+					this.newName = value;
 				}),
 			);
+	}
+
+	protected confirm(): void {
+		const { settings, settingsTab } = this.plugin;
+		// An empty field keeps the name from the settings.
+		if (this.oldName.trim() !== '') settings.oldFolderNoteName = this.oldName;
+		if (this.newName.trim() !== '') settings.folderNoteName = this.newName;
+		super.confirm();
+		settingsTab.refresh();
 	}
 }

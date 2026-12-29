@@ -204,6 +204,16 @@ describe('the marks in the file explorer', () => {
 			expect(isMarked(NOTE)).toBe(true);
 		});
 
+	it('follow "Show folder note in the file explorer" in the subfolders of an excluded folder too', async () => {
+		const { isMarked } = openRuleDialog('an excluded folder', { subFolders: true });
+		expect(isMarked(SUBFOLDER_NOTE)).toBe(true);
+
+		getToggle('Show folder note in the file explorer').click();
+		await settle();
+
+		expect(isMarked(SUBFOLDER_NOTE)).toBe(false);
+	});
+
 	it('follow "Hide folder note in file explorer" of a whitelisted folder', async () => {
 		const { isMarked, plugin } = openRuleDialog('a whitelisted folder');
 		plugin.settings.excludeFolders = [new ExcludedFolder('Garden', 0, undefined, plugin)];

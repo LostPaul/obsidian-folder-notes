@@ -1,7 +1,6 @@
 import { Modal, Setting, type App } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
 import type { ExcludedFolder } from '../ExcludeFolder';
-import { updateCSSClassesForFolder } from '../../functions/styleFunctions';
 export default class ExcludedFolderSettings extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
@@ -63,8 +62,7 @@ export default class ExcludedFolderSettings extends Modal {
 					.setValue(this.excludedFolder.showFolderNote)
 					.onChange(async (value) => {
 						this.excludedFolder.showFolderNote = value;
-						void updateCSSClassesForFolder(this.excludedFolder.path, this.plugin);
-						await this.plugin.saveSettings();
+						await this.plugin.saveSettings(true);
 						this.display();
 					}),
 			);

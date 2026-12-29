@@ -28,7 +28,7 @@ export default class NewFolderNameModal extends Modal {
 		}
 
 		const textarea = contentEl.createEl('textarea', {
-			text: this.folder.name.replace(this.plugin.settings.folderNoteType, ''),
+			text: this.folder.name,
 			attr: {
 				placeholder: 'Enter the name of the folder',
 				rows: '1',

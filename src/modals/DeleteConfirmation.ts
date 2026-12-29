@@ -5,11 +5,18 @@ export default class DeleteConfirmationModal extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
 	file: TFile;
+	private dontAskAgain = false;
+	private deleteButton: HTMLButtonElement | null = null;
 	constructor(app: App, plugin: FolderNotesPlugin, file: TFile) {
 		super(app);
 		this.plugin = plugin;
 		this.app = app;
 		this.file = file;
+	}
+	open(): void {
+		super.open();
+		// Obsidian focuses the first field after onOpen().
+		this.deleteButton?.focus();
 	}
 	onOpen(): void {
 		const { contentEl, plugin } = this;
@@ -40,13 +47,7 @@ export default class DeleteConfirmationModal extends Modal {
 			const input = checkbox.createEl('input', { type: 'checkbox' });
 			checkbox.appendText('Don\'t ask again');
 			input.addEventListener('change', (e) => {
-				const target = e.target as HTMLInputElement;
-				if (target.checked) {
-					plugin.settings.showDeleteConfirmation = false;
-				} else {
-					plugin.settings.showDeleteConfirmation = true;
-				}
-				void plugin.saveSettings();
+				this.dontAskAgain = (e.target as HTMLInputElement).checked;
 			});
 		} else {
 			const confirmButton = buttonContainer.createEl('button', {
@@ -54,22 +55,16 @@ export default class DeleteConfirmationModal extends Modal {
 				cls: 'mod-destructive',
 			});
 			confirmButton.addEventListener('click', () => {
-				plugin.settings.showDeleteConfirmation = false;
-				void plugin.saveSettings();
-				this.close();
-				void deleteFolderNote(plugin, this.file, false);
+				this.dontAskAgain = true;
+				this.confirm();
 			});
 		}
 
-		const deleteButton = buttonContainer.createEl('button', {
+		this.deleteButton = buttonContainer.createEl('button', {
 			text: 'Delete',
 			cls: 'mod-warning',
 		});
-		deleteButton.addEventListener('click', () => {
-			this.close();
-			void deleteFolderNote(plugin, this.file, false);
-		});
-		deleteButton.focus();
+		this.deleteButton.addEventListener('click', () => this.confirm());
 
 		const cancelButton = buttonContainer.createEl('button', {
 			text: 'Cancel',
@@ -82,5 +77,13 @@ export default class DeleteConfirmationModal extends Modal {
 	onClose(): void {
 		const { contentEl } = this;
 		contentEl.empty();
+	}
+	private confirm(): void {
+		if (this.dontAskAgain) {
+			this.plugin.settings.showDeleteConfirmation = false;
+			void this.plugin.saveSettings();
+		}
+		this.close();
+		void deleteFolderNote(this.plugin, this.file, false);
 	}
 }

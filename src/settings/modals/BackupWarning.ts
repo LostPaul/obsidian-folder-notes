@@ -31,6 +31,8 @@ export default class BackupWarningModal extends Modal {
 
 		contentEl.createEl('p', { text: this.desc });
 
+		this.insertCustomHtml();
+
 		contentEl.createEl('p', { text: 'Make sure to backup your vault before using this feature.' }).addClass('fn-warning-text');
 
 		const buttonContainer = contentEl.createDiv({ cls: 'fn-modal-button-container' });
@@ -38,7 +40,7 @@ export default class BackupWarningModal extends Modal {
 		confirmButton.setButtonText('Confirm')
 			.setCta()
 			.onClick(() => {
-				this.callback(...this.args);
+				this.confirm();
 				this.close();
 			});
 
@@ -47,6 +49,14 @@ export default class BackupWarningModal extends Modal {
 			.onClick(() => {
 				this.close();
 			});
+	}
+
+	protected insertCustomHtml(): void {
+		// This dialog has no fields. Others can add some.
+	}
+
+	protected confirm(): void {
+		this.callback(...this.args);
 	}
 
 	onClose(): void {

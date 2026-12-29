@@ -15,7 +15,7 @@ import ConfirmationModal from '../../src/settings/modals/CreateFnForEveryFolder'
 import RenameFolderNotesModal from '../../src/settings/modals/RenameFns';
 import { SettingsTab, type FolderNotesSettings } from '../../src/settings/SettingsTab';
 import { createPlugin, getFilePaths } from './createPlugin';
-import { clickButton, getDialog, getTexts, pressKey, showDialogs, type } from './dialogs';
+import { clickButton, getDialog, getFocusedButton, getTexts, pressKey, showDialogs, type } from './dialogs';
 import { installTemplatePlugins, type InstalledPlugins } from './installTemplatePlugins';
 
 let notices: string[];
@@ -92,6 +92,18 @@ describe('the dialog that asks for the type of a folder note', () => {
 		await vi.waitFor(() => expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']));
 	});
 
+	it('opens again for the next folder after it was closed without a choice', async () => {
+		const plugin = createPlugin({ 'Garden/': '', 'Yard/': '' }, { folderNoteType: '.ask' });
+
+		await createFolderNote(plugin, 'Garden', false);
+		getAskDialog().close();
+		await createFolderNote(plugin, 'Yard', false);
+		expect(getDialog()).not.toBeNull();
+		choose('md');
+
+		await vi.waitFor(() => expect(getFilePaths(plugin)).toEqual(['Yard/Yard.md']));
+	});
+
 	it('is not opened twice', async () => {
 		const plugin = createPlugin({ 'Garden/': '', 'Yard/': '' }, { folderNoteType: '.ask' });
 
@@ -105,6 +117,7 @@ describe('the dialog that asks for the type of a folder note', () => {
 describe('the dialog that adds a supported file type', () => {
 	function openDialog(supportedFileTypes: string[]): {
 		plugin: FolderNotesPlugin;
+		dialog: AddSupportedFileModal;
 		inputEl: HTMLInputElement;
 		refresh: ReturnType<typeof vi.fn>;
 	} {
@@ -115,14 +128,16 @@ describe('the dialog that adds a supported file type', () => {
 		const list = new ListComponent(createDiv(), supportedFileTypes);
 		// As the settings do.
 		list.on('update', (values) => { plugin.settings.supportedFileTypes = values as string[]; });
-		new AddSupportedFileModal(plugin.app, plugin, settingsTab, list).open();
-		return { plugin, inputEl: getDialog()!.find('input') as HTMLInputElement, refresh };
+		const dialog = new AddSupportedFileModal(plugin.app, plugin, settingsTab, list);
+		dialog.open();
+		return { plugin, dialog, inputEl: getDialog()!.find('input') as HTMLInputElement, refresh };
 	}
 
 	it.each([
 		['pdf', 'pdf'],
 		[' PDF ', 'pdf'],
 		['Markdown', 'md'],
+		['.pdf', 'pdf'],
 	])('adds "%s" as %s when Enter is pressed', async (text, extension) => {
 		const { plugin, inputEl, refresh } = openDialog(['canvas']);
 
@@ -136,6 +151,43 @@ describe('the dialog that adds a supported file type', () => {
 		expect(notices).toEqual([]);
 	});
 
+	it('adds the type with its button', async () => {
+		const { plugin, inputEl } = openDialog(['md']);
+
+		type(inputEl, 'pdf');
+		clickButton('Add');
+		await settle();
+
+		expect(getDialog()).toBeNull();
+		expect((await getSaved(plugin))?.supportedFileTypes).toEqual(['md', 'pdf']);
+	});
+
+	it.each([
+		['Cancel', (): void => clickButton('Cancel')],
+		['a click outside', (dialog: AddSupportedFileModal): void => dialog.close()],
+	])('adds nothing when it is closed with %s, and resets the settings page', async (_, close) => {
+		const { plugin, dialog, inputEl, refresh } = openDialog(['md']);
+
+		type(inputEl, 'pdf');
+		close(dialog);
+		await settle();
+
+		expect(getDialog()).toBeNull();
+		expect(plugin.settings.supportedFileTypes).toEqual(['md']);
+		expect(refresh).toHaveBeenCalledOnce();
+	});
+
+	it('adds nothing after the text is erased', async () => {
+		const { plugin, inputEl } = openDialog(['md']);
+
+		type(inputEl, 'p');
+		type(inputEl, '');
+		pressKey('input', 'Enter');
+		await settle();
+
+		expect(plugin.settings.supportedFileTypes).toEqual(['md']);
+	});
+
 	it('stays open for any other key', () => {
 		const { inputEl } = openDialog(['md']);
 
@@ -145,7 +197,7 @@ describe('the dialog that adds a supported file type', () => {
 		expect(getDialog()).not.toBeNull();
 	});
 
-	it.each(['CANVAS', 'markdown'])('says that %s is supported already', async (text) => {
+	it.each(['CANVAS', 'markdown'])('says that %s is supported already, and stays open', async (text) => {
 		const { plugin, inputEl } = openDialog(['md', 'canvas']);
 
 		type(inputEl, text);
@@ -154,6 +206,7 @@ describe('the dialog that adds a supported file type', () => {
 
 		expect(notices).toEqual(['This extension is already supported']);
 		expect(plugin.settings.supportedFileTypes).toEqual(['md', 'canvas']);
+		expect(getDialog()).not.toBeNull();
 	});
 
 	it.each(['', '  '])('adds nothing for "%s", and resets the settings page', async (text) => {
@@ -210,17 +263,35 @@ describe('the dialog that confirms deleting a folder note', () => {
 		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
 	});
 
-	it('saves "Don\'t ask again", and takes it back', async () => {
+	it.each([
+		['once', 1, false],
+		['twice', 2, true],
+	])('saves "Don\'t ask again", clicked %s, when the note is deleted', async (_, clicks, expected) => {
 		const plugin = await openDialog();
-		const checkbox = getDialog()!.find('input[type=checkbox]');
 
-		checkbox.click();
+		for (let i = 0; i < clicks; i++) getDialog()!.find('input[type=checkbox]').click();
+		clickButton('Delete');
 		await settle();
-		expect((await getSaved(plugin))?.showDeleteConfirmation).toBe(false);
 
-		checkbox.click();
+		expect(getFilePaths(plugin)).toEqual([]);
+		expect((await getSaved(plugin))?.showDeleteConfirmation).toBe(expected);
+	});
+
+	it('forgets "Don\'t ask again" when it is canceled', async () => {
+		const plugin = await openDialog();
+
+		getDialog()!.find('input[type=checkbox]').click();
+		clickButton('Cancel');
 		await settle();
-		expect((await getSaved(plugin))?.showDeleteConfirmation).toBe(true);
+
+		expect(plugin.settings.showDeleteConfirmation).toBe(true);
+		expect(await getSaved(plugin)).toEqual({});
+	});
+
+	it('deletes with Enter', async () => {
+		await openDialog();
+
+		expect(getFocusedButton()).toBe('Delete');
 	});
 
 	it('has a button for "don\'t ask again" on a phone', async () => {
@@ -293,13 +364,29 @@ describe('the dialog that confirms replacing a folder note', () => {
 	});
 
 	it('turns "Don\'t ask again" on and off with a click on its text', async () => {
-		const plugin = await openDialog();
+		await openDialog();
 		const text = getDialog()!.findAll('span').find((el) => el.textContent === 'Don\'t ask again')!;
+		const checkbox = getDialog()!.find('input[type=checkbox]') as HTMLInputElement;
 
 		text.click();
-		expect(plugin.settings.showRenameConfirmation).toBe(false);
+		expect(checkbox.checked).toBe(true);
 		text.click();
+		expect(checkbox.checked).toBe(false);
+	});
+
+	it('forgets "Don\'t ask again" when it is canceled', async () => {
+		const plugin = await openDialog();
+
+		getDialog()!.find('input[type=checkbox]').click();
+		clickButton('Cancel');
+
 		expect(plugin.settings.showRenameConfirmation).toBe(true);
+	});
+
+	it('renames with Enter', async () => {
+		await openDialog();
+
+		expect(getFocusedButton()).toBe('Rename');
 	});
 
 	it('has a button for "don\'t ask again" in the mobile app', async () => {
@@ -317,7 +404,7 @@ describe('the dialog that confirms replacing a folder note', () => {
 
 describe('the dialog that renames a folder from the folder overview', () => {
 	function openDialog(path: string): { plugin: FolderNotesPlugin, textarea: HTMLTextAreaElement } {
-		const plugin = createPlugin({ 'Projects/Garden/': '', 'Projects/Yard/': '', 'Attic/': '' });
+		const plugin = createPlugin({ 'Projects/Garden/': '', 'Projects/Yard/': '', 'Attic/': '', 'Attic.mdx/': '' });
 		new NewFolderNameModal(plugin.app, plugin, getFolder(plugin, path)).open();
 		return { plugin, textarea: getDialog()!.find('textarea') as HTMLTextAreaElement };
 	}
@@ -329,6 +416,10 @@ describe('the dialog that renames a folder from the folder overview', () => {
 		expect(textarea.value).toBe('Garden');
 		expect(document.activeElement).toBe(textarea);
 		expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([0, 'Garden'.length]);
+	});
+
+	it('starts with the whole name if a file type is in it', () => {
+		expect(openDialog('Attic.mdx').textarea.value).toBe('Attic.mdx');
 	});
 
 	it.each([
@@ -379,7 +470,10 @@ describe.each([
 ])('%s', (_, WarningModal) => {
 	function openDialog(): (oldMethod: string) => void {
 		const callback = vi.fn();
-		new WarningModal(createPlugin(), 'Switch', 'All notes will move.', callback, ['parentFolder']).open();
+		const plugin = createPlugin();
+		plugin.settingsTab = new SettingsTab(plugin.app, plugin);
+		vi.spyOn(plugin.settingsTab, 'refresh').mockReturnValue();
+		new WarningModal(plugin, 'Switch', 'All notes will move.', callback, ['parentFolder']).open();
 		return callback;
 	}
 
@@ -407,6 +501,82 @@ describe.each([
 
 		expect(callback).not.toHaveBeenCalled();
 		expect(getDialog()).toBeNull();
+	});
+});
+
+describe('the fields of the dialog that renames all folder notes', () => {
+	const OLD_NAME = 'Old folder note name';
+	const NEW_NAME = 'New folder note name';
+
+	const getField = (name: string): HTMLInputElement =>
+		getDialog()!.findAll('.setting-item')[getTexts('.setting-item-name').indexOf(name)].find('input') as HTMLInputElement;
+
+	function openDialog(settings: Partial<FolderNotesSettings> = {}): {
+		plugin: FolderNotesPlugin;
+		refresh: ReturnType<typeof vi.fn>;
+	} {
+		const plugin = createPlugin({ 'Garden/index.md': '', 'Yard/Yard.md': '' }, {
+			oldFolderNoteName: '{{folder_name}}', folderNoteName: '_{{folder_name}}', ...settings,
+		});
+		plugin.settingsTab = new SettingsTab(plugin.app, plugin);
+		plugin.settingsTab.plugin = plugin;
+		const refresh = vi.fn();
+		vi.spyOn(plugin.settingsTab, 'refresh').mockImplementation(refresh);
+		new RenameFolderNotesModal(
+			plugin, 'Rename', 'All notes will be renamed.', () => plugin.settingsTab.renameFolderNotes(), [''],
+		).open();
+		return { plugin, refresh };
+	}
+
+	it('start with the names from the settings', () => {
+		openDialog();
+
+		expect(getTexts('.setting-item-name')).toEqual([OLD_NAME, NEW_NAME]);
+		expect([OLD_NAME, NEW_NAME].map((name) => getField(name).value))
+			.toEqual(['{{folder_name}}', '_{{folder_name}}']);
+	});
+
+	it('have an empty old name if none is saved', () => {
+		openDialog({ oldFolderNoteName: undefined });
+
+		expect(getField(OLD_NAME).value).toBe('');
+	});
+
+	it('decide which notes are renamed, and to what', async () => {
+		const { plugin, refresh } = openDialog();
+
+		type(getField(OLD_NAME), 'index');
+		type(getField(NEW_NAME), 'note');
+		clickButton('Confirm');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/note.md', 'Yard/Yard.md']);
+		expect(await getSaved(plugin)).toMatchObject({ oldFolderNoteName: 'note', folderNoteName: 'note' });
+		expect(refresh).toHaveBeenCalledOnce();
+	});
+
+	it('keep the names from the settings if they are emptied', async () => {
+		const { plugin } = openDialog();
+
+		type(getField(OLD_NAME), '');
+		type(getField(NEW_NAME), ' ');
+		clickButton('Confirm');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/index.md', 'Yard/_Yard.md']);
+		expect(plugin.settings.folderNoteName).toBe('_{{folder_name}}');
+	});
+
+	it('change nothing when the dialog is canceled', () => {
+		const { plugin } = openDialog();
+
+		type(getField(OLD_NAME), 'index');
+		type(getField(NEW_NAME), 'note');
+		clickButton('Cancel');
+
+		expect(plugin.settings).toMatchObject({
+			oldFolderNoteName: '{{folder_name}}', folderNoteName: '_{{folder_name}}',
+		});
 	});
 });
 
@@ -450,6 +620,12 @@ describe('the dialog that creates a folder note for every folder', () => {
 		expect(plugin.app.workspace.getActiveFile()).toBeNull();
 	});
 
+	it('creates them with Enter', () => {
+		openDialog();
+
+		expect(getFocusedButton()).toBe('Create');
+	});
+
 	it('creates nothing when it is canceled', async () => {
 		const plugin = openDialog();
 
@@ -483,6 +659,54 @@ describe('the dialog that creates a folder note for every folder', () => {
 		await settle();
 
 		expect(getCreated(plugin)).toEqual(['Garden/Garden.md', 'Yard/Shed/Shed.md']);
+	});
+
+	it('leaves the subfolders of the templates folder out, but not a folder with a similar name', async () => {
+		const plugin = openDialog({}, { templates: { enabled: true, folder: 'Templates/' } });
+		await plugin.app.vault.createFolder('Templates/Work');
+		await plugin.app.vault.createFolder('Templates 2');
+
+		clickButton('Create');
+		await settle();
+
+		expect(getCreated(plugin)).toEqual(['Garden/Garden.md', 'Templates 2/Templates 2.md', 'Yard/Shed/Shed.md']);
+	});
+
+	function failFor(plugin: FolderNotesPlugin, fails: (path: string) => boolean): void {
+		const create = plugin.app.vault.create.bind(plugin.app.vault);
+		vi.spyOn(plugin.app.vault, 'create').mockImplementation(async (path, data) => {
+			if (fails(path)) throw new Error('File already exists.');
+			return create(path, data);
+		});
+	}
+
+	it('goes on after a folder that fails, and names it at the end', async () => {
+		const plugin = openDialog();
+		const logError = vi.spyOn(console, 'error').mockReturnValue();
+		failFor(plugin, (path) => path === 'Garden/Garden.md');
+
+		clickButton('Create');
+		await settle();
+
+		expect(getCreated(plugin)).toEqual(['Templates/Templates.md', 'Yard/Shed/Shed.md']);
+		expect(notices).toEqual(['Could not create a folder note for:\nGarden']);
+		expect(logError).toHaveBeenCalledOnce();
+	});
+
+	it('names only the first ten folders that fail', async () => {
+		const plugin = openDialog();
+		vi.spyOn(console, 'error').mockReturnValue();
+		const FOLDER_COUNT = 9;
+		for (let i = 1; i <= FOLDER_COUNT; i++) await plugin.app.vault.createFolder(`Folder ${i}`);
+		failFor(plugin, () => true);
+
+		clickButton('Create');
+		await settle();
+
+		const LINES = 12;
+		expect(notices).toHaveLength(1);
+		expect(notices[0].split('\n')).toHaveLength(LINES);
+		expect(notices[0]).toMatch(/\nand 2 more \(see the developer console\)$/);
 	});
 
 	it('uses the chosen file type', async () => {
