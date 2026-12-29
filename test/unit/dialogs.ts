@@ -11,6 +11,8 @@ export function showDialogs(): void {
 	vi.spyOn(Modal.prototype, 'open').mockImplementation(function (this: Modal) {
 		document.body.append(this.containerEl);
 		this.onOpen();
+		// Obsidian does this after onOpen(), whatever onOpen() focused.
+		this.modalEl.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
 	});
 	vi.spyOn(Modal.prototype, 'close').mockImplementation(function (this: Modal) {
 		this.containerEl.remove();
@@ -33,6 +35,11 @@ export function getTexts(selector: string): (string | null)[] {
 
 export function clickButton(text: string): void {
 	getDialog()!.findAll('button').find((buttonEl) => buttonEl.textContent === text)!.click();
+}
+
+/** The text of the button that Enter presses now. */
+export function getFocusedButton(): string | null | undefined {
+	return document.activeElement?.matches('button') ? document.activeElement.textContent : undefined;
 }
 
 export function type(inputEl: HTMLInputElement, text: string): void {

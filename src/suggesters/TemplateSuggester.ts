@@ -76,6 +76,11 @@ export class TemplateSuggest extends AbstractInputSuggest<TemplateSuggestion> {
 
 
 	selectSuggestion(file: TemplateSuggestion): void {
+		// The hint about the Templater settings is not a template.
+		if (file.path === '') {
+			this.close();
+			return;
+		}
 		this.inputEl.value = file.name.replace('.md', '');
 		this.inputEl.trigger('input');
 		this.plugin.settings.templatePath = file.path;

@@ -1,4 +1,4 @@
-import { Modal, Setting, TFolder, Notice, type App, type ButtonComponent } from 'obsidian';
+import { Modal, Setting, TFolder, Notice, normalizePath, type App, type ButtonComponent } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
 import { createFolderNote, getFolderNote } from '../../functions/folderNoteFunctions';
 import { getTemplatePlugins } from '../../template';
@@ -8,6 +8,7 @@ export default class ConfirmationModal extends Modal {
 	app: App;
 	folder!: TFolder;
 	extension: string;
+	private createButton: HTMLButtonElement | null = null;
 	constructor(app: App, plugin: FolderNotesPlugin) {
 		super(app);
 		this.plugin = plugin;
@@ -15,23 +16,14 @@ export default class ConfirmationModal extends Modal {
 		this.extension = plugin.settings.folderNoteType;
 	}
 
+	open(): void {
+		super.open();
+		// Obsidian focuses the first field after onOpen().
+		this.createButton?.focus();
+	}
+
 	onOpen(): void {
 		this.modalEl.addClass('fn-confirmation-modal');
-		let templateFolderPath: string;
-		const { templateFolder, templaterPlugin } = getTemplatePlugins(this.plugin.app);
-		if ((!templateFolder || templateFolder?.trim() === '') && !templaterPlugin) {
-			templateFolderPath = '';
-		}
-		if (templaterPlugin) {
-			templateFolderPath = (
-				templaterPlugin as unknown as {
-					plugin?: { settings?: { templates_folder?: string } }
-				}
-			).plugin?.settings?.templates_folder as string;
-		} else if (templateFolder) {
-			templateFolderPath = templateFolder;
-		}
-
 		const { contentEl } = this;
 		contentEl.createEl('h2', { text: 'Create folder note for every folder' });
 		const setting = new Setting(contentEl);
@@ -61,7 +53,7 @@ export default class ConfirmationModal extends Modal {
 			.addButton((cb: ButtonComponent) => {
 				cb.setButtonText('Create');
 				cb.setCta();
-				cb.buttonEl.focus();
+				this.createButton = cb.buttonEl;
 				cb.onClick(async () => {
 					if (
 						this.plugin.settings.templatePath &&
@@ -73,21 +65,7 @@ export default class ConfirmationModal extends Modal {
 						return new Notice('Please choose a file extension');
 					}
 					this.close();
-					const folders = this.app.vault
-						.getAllLoadedFiles()
-						.filter((file) => file.parent instanceof TFolder);
-					for (const folder of folders) {
-						if (folder instanceof TFolder) {
-							const excludedFolder = getExcludedFolder(
-								this.plugin, folder.path, true,
-							);
-							if (excludedFolder) continue;
-							if (folder.path === templateFolderPath) continue;
-							const folderNote = getFolderNote(this.plugin, folder.path);
-							if (folderNote) continue;
-							await createFolderNote(this.plugin, folder.path, false, this.extension);
-						}
-					}
+					await this.createFolderNotes();
 				});
 			})
 			.addButton((cb: ButtonComponent) => {
@@ -101,5 +79,42 @@ export default class ConfirmationModal extends Modal {
 	onClose(): void {
 		const { contentEl } = this;
 		contentEl.empty();
+	}
+
+	private async createFolderNotes(): Promise<void> {
+		const templatesFolderPath = this.getTemplatesFolderPath();
+		const failedPaths: string[] = [];
+		for (const folder of this.app.vault.getAllLoadedFiles()) {
+			if (!(folder instanceof TFolder) || folder.isRoot()) continue;
+			if (getExcludedFolder(this.plugin, folder.path, true)) continue;
+			if (`${folder.path}/`.startsWith(`${templatesFolderPath}/`)) continue;
+			if (getFolderNote(this.plugin, folder.path)) continue;
+			try {
+				await createFolderNote(this.plugin, folder.path, false, this.extension);
+			} catch (e) {
+				console.error(`Could not create a folder note for ${folder.path}:`, e);
+				failedPaths.push(folder.path);
+			}
+		}
+
+		if (failedPaths.length > 0) {
+			const MAX_SHOWN = 10;
+			const hidden = failedPaths.length - MAX_SHOWN;
+			const lines = failedPaths.slice(0, MAX_SHOWN);
+			if (hidden > 0) lines.push(`and ${hidden} more (see the developer console)`);
+			// Stays until it is clicked.
+			new Notice(`Could not create a folder note for:\n${lines.join('\n')}`, 0);
+		}
+	}
+
+	private getTemplatesFolderPath(): string {
+		const { templateFolder, templaterPlugin } = getTemplatePlugins(this.plugin.app);
+		const path = templaterPlugin
+			? (templaterPlugin as unknown as {
+				plugin?: { settings?: { templates_folder?: string } }
+			}).plugin?.settings?.templates_folder
+			: templateFolder;
+		// Without a templates folder this is "/", which no folder but the root has.
+		return normalizePath(path ?? '');
 	}
 }

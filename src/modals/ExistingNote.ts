@@ -14,6 +14,8 @@ export default class ExistingFolderNoteModal extends Modal {
 	file: TFile;
 	folder: TFolder;
 	folderNote: TFile;
+	private dontAskAgain = false;
+	private renameButton: HTMLButtonElement | null = null;
 	constructor(
 		app: App,
 		plugin: FolderNotesPlugin,
@@ -27,6 +29,11 @@ export default class ExistingFolderNoteModal extends Modal {
 		this.file = file;
 		this.folder = folder;
 		this.folderNote = folderNote;
+	}
+	open(): void {
+		super.open();
+		// Obsidian focuses the first field after onOpen().
+		this.renameButton?.focus();
 	}
 	onOpen(): void {
 		const { contentEl } = this;
@@ -44,34 +51,22 @@ export default class ExistingFolderNoteModal extends Modal {
 			});
 			confirmButton.classList.add('mod-warning', 'fn-confirmation-modal-button');
 			confirmButton.addEventListener('click', () => {
-				this.plugin.settings.showRenameConfirmation = false;
-				void this.plugin.saveSettings();
-				this.close();
-				void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
+				this.dontAskAgain = true;
+				this.confirm();
 			});
 		} else {
 			const checkbox = buttonContainer.createEl('input', { type: 'checkbox' });
 			checkbox.addEventListener('change', (e) => {
-				const target = e.target as HTMLInputElement;
-				if (target.checked) {
-					this.plugin.settings.showRenameConfirmation = false;
-				} else {
-					this.plugin.settings.showRenameConfirmation = true;
-				}
+				this.dontAskAgain = (e.target as HTMLInputElement).checked;
 			});
 			const checkBoxText = buttonContainer.createSpan({ text: 'Don\'t ask again' });
 			checkBoxText.addEventListener('click', () => {
 				checkbox.click();
 			});
 		}
-		const button = buttonContainer.createEl('button', { text: 'Rename' });
-		button.classList.add('mod-warning', 'fn-confirmation-modal-button');
-		button.addEventListener('click', () => {
-			void this.plugin.saveSettings();
-			this.close();
-			void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
-		});
-		button.focus();
+		this.renameButton = buttonContainer.createEl('button', { text: 'Rename' });
+		this.renameButton.classList.add('mod-warning', 'fn-confirmation-modal-button');
+		this.renameButton.addEventListener('click', () => this.confirm());
 		const cancelButton = buttonContainer.createEl('button', { text: 'Cancel' });
 		cancelButton.addEventListener('click', () => {
 			this.close();
@@ -81,5 +76,13 @@ export default class ExistingFolderNoteModal extends Modal {
 	onClose(): void {
 		const { contentEl } = this;
 		contentEl.empty();
+	}
+	private confirm(): void {
+		if (this.dontAskAgain) {
+			this.plugin.settings.showRenameConfirmation = false;
+			void this.plugin.saveSettings();
+		}
+		this.close();
+		void turnIntoFolderNote(this.plugin, this.file, this.folder, this.folderNote, true);
 	}
 }
