@@ -2,10 +2,6 @@
 
 import { AbstractInputSuggest, TFolder, type TAbstractFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
-export enum FileSuggestMode {
-    TemplateFiles,
-    ScriptFiles,
-}
 
 export class FolderSuggest extends AbstractInputSuggest<TFolder> {
 	plugin: FolderNotesPlugin;
@@ -14,32 +10,16 @@ export class FolderSuggest extends AbstractInputSuggest<TFolder> {
 		public inputEl: HTMLInputElement,
 		plugin: FolderNotesPlugin,
 		private whitelistSuggester: boolean,
-		public folder?: TFolder,
 	) {
 		super(plugin.app, inputEl);
 		this.plugin = plugin;
 	}
 
-
-	get_error_msg(mode: FileSuggestMode): string {
-		switch (mode) {
-			case FileSuggestMode.TemplateFiles:
-				return 'Templates folder doesn\'t exist';
-			case FileSuggestMode.ScriptFiles:
-				return 'User Scripts folder doesn\'t exist';
-		}
-	}
-
 	getSuggestions(input_str: string): TFolder[] {
 		const folders: TFolder[] = [];
 		const lower_input_str = input_str.toLowerCase();
-		let files: TAbstractFile[] = [];
-		if (this.folder) {
-			files = this.folder.children;
-		} else {
-			const MAX_FILE_SUGGESTIONS = 100;
-			files = this.plugin.app.vault.getAllLoadedFiles().slice(0, MAX_FILE_SUGGESTIONS);
-		}
+		const MAX_FILE_SUGGESTIONS = 100;
+		const files = this.plugin.app.vault.getAllLoadedFiles().slice(0, MAX_FILE_SUGGESTIONS);
 		files.forEach((folder: TAbstractFile) => {
 			if (
 				folder instanceof TFolder &&

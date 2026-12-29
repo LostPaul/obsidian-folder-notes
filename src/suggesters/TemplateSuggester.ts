@@ -10,27 +10,12 @@ interface TemplateSuggestion {
 	} | null;
 }
 
-export enum FileSuggestMode {
-	TemplateFiles,
-	ScriptFiles,
-}
-
 export class TemplateSuggest extends AbstractInputSuggest<TemplateSuggestion> {
 	constructor(
 		public inputEl: HTMLInputElement,
 		public plugin: FolderNotesPlugin,
 	) {
 		super(plugin.app, inputEl);
-	}
-
-
-	get_error_msg(mode: FileSuggestMode): string {
-		switch (mode) {
-			case FileSuggestMode.TemplateFiles:
-				return 'Templates folder doesn\'t exist';
-			case FileSuggestMode.ScriptFiles:
-				return 'User Scripts folder doesn\'t exist';
-		}
 	}
 
 	getSuggestions(input_str: string): TemplateSuggestion[] {
