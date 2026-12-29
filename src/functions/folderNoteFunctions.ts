@@ -463,6 +463,12 @@ function getLookupExtensions(type: string): string[] {
 	return extension === '.excalidraw' ? ['.md', '.excalidraw'] : [extension];
 }
 
+function isFolderNoteExtension(plugin: FolderNotesPlugin, extension: string): boolean {
+	return plugin.settings.supportedFileTypes.some(
+		(type) => getLookupExtensions(type).includes(extension),
+	);
+}
+
 export function getFolderNote(
 	plugin: FolderNotesPlugin,
 	folderPath: string,
@@ -544,41 +550,29 @@ export function getFolder(
 	return folder;
 }
 
-export function getFolderNoteFolder(
-	plugin: FolderNotesPlugin,
-	folderNote: TFile | string,
-	fileName: string,
-): TFolder | TAbstractFile | null {
-	if (!folderNote) return null;
-	let filePath = '';
-	if (typeof folderNote === 'string') {
-		filePath = folderNote;
-	} else {
-		fileName = folderNote.basename;
-		filePath = folderNote.path;
-	}
-	const folderName = extractFolderName(plugin.settings.folderNoteName, fileName);
-	if (!plugin.settings.folderNoteName.includes('{{folder_name}}') && plugin.settings.storageLocation === 'insideFolder') {
-		if (folderNote instanceof TFile) {
-			return folderNote.parent;
-		}
-		const file = plugin.app.vault.getAbstractFileByPath(filePath);
-		return file instanceof TFile ? file.parent : null;
-	}
-	if (!folderName) return null;
-	let folderPath = getFolderPathFromString(filePath);
+/**
+ * The folder whose folder note is the file at `path`, going by the path alone: the file may be gone.
+ */
+export function getFolderNoteFolder(plugin: FolderNotesPlugin, path: string): TFolder | null {
+	const fileName = getFileNameFromPathString(path);
+	const baseName = removeExtension(fileName);
+	if (!isFolderNoteExtension(plugin, fileName.slice(baseName.length))) return null;
+
+	const parentPath = getFolderPathFromString(path);
+	let folderPath = parentPath;
 	if (plugin.settings.storageLocation === 'parentFolder') {
-		if (folderPath.trim() === '') {
-			folderPath = folderName;
-		} else {
-			folderPath = `${folderPath}/${folderName}`;
-		}
-	} else {
-		folderPath = getFolderPathFromString(filePath);
+		const folderName = extractFolderName(plugin.settings.folderNoteName, baseName);
+		if (!folderName) return null;
+		folderPath = buildFullPath({ path: parentPath }, folderName);
 	}
+
 	const folder = plugin.app.vault.getAbstractFileByPath(folderPath);
-	if (!folder) { return null; }
-	return folder;
+	if (!(folder instanceof TFolder)) return null;
+	return getFolderNoteName(plugin, folder.name) === baseName ? folder : null;
+}
+
+export function getFolderNoteName(plugin: FolderNotesPlugin, folderName: string): string {
+	return plugin.settings.folderNoteName.replace('{{folder_name}}', () => folderName);
 }
 
 function getFolderInfo(folderPath: string): { path: string; name: string } | null {
@@ -616,7 +610,7 @@ function adjustFolderPathForStorage(
 	}
 }
 
-function buildFullPath(folder: { path: string }, fileName: string): string {
+export function buildFullPath(folder: { path: string }, fileName: string): string {
 	return folder.path === '' || folder.path === '/' ? fileName : `${folder.path}/${fileName}`;
 }
 

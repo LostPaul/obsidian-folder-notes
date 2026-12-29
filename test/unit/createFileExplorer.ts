@@ -34,6 +34,17 @@ export function createFileExplorer(plugin: FolderNotesPlugin): FileExplorer {
 		fileItems[file.path] = { selfEl: parentEl.firstElementChild as HTMLElement };
 	}
 
+	// Obsidian keeps the elements of an item and of its children when it is renamed or moved.
+	plugin.app.vault.on('rename', (file, oldPath) => {
+		for (const [path, item] of Object.entries(fileItems)) {
+			if (path !== oldPath && !path.startsWith(`${oldPath}/`)) continue;
+			const newPath = file.path + path.slice(oldPath.length);
+			delete fileItems[path];
+			fileItems[newPath] = item;
+			item.selfEl.dataset.path = newPath;
+		}
+	});
+
 	const tabHeaderEl = document.createElement('div');
 	tabHeaderEl.dataset.type = 'file-explorer';
 	const leaf = {
