@@ -650,6 +650,8 @@ export default class FolderNotesPlugin extends Plugin {
 
 		fileExplorerItem = fileExplorerItem?.querySelector('div.nav-folder-title-content');
 		if (!fileExplorerItem) { return; }
+		// During a rename Obsidian makes the name editable; overwriting it would discard the user's input.
+		if (fileExplorerItem.hasAttribute('contenteditable')) { return; }
 		if (this.settings.frontMatterTitle.explorer && this.settings.frontMatterTitle.enabled) {
 			// Skip redundant writes: the file explorer mutation observer re-applies
 			// folder names when Obsidian rewrites the title text, and writing the
