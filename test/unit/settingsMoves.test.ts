@@ -54,6 +54,16 @@ describe('renaming all folder notes', () => {
 		expect(getFilePaths(plugin)).toEqual(['A $& B/_A $& B.md']);
 	});
 
+	it('takes the name from the folder when the old name does not contain it', async () => {
+		const files = { 'index.md': '', 'Garden/index.md': '', 'Garden/Plants/index.canvas': '' };
+		const plugin = createPlugin(files, { oldFolderNoteName: 'index' });
+
+		createSettingsTab(plugin).renameFolderNotes();
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Garden/Plants/Plants.canvas', 'index.md']);
+	});
+
 	it('takes a prefix away again', async () => {
 		const plugin = createPlugin({ 'Garden/_Garden.md': '' }, { oldFolderNoteName: '_{{folder_name}}' });
 

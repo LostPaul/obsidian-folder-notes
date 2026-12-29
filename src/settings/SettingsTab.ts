@@ -5,7 +5,7 @@ import {
 import type FolderNotesPlugin from '../main';
 import type { ExcludePattern } from '../ExcludeFolders/ExcludePattern';
 import type { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
-import { extractFolderName, getFolderNote, getFolderNoteName } from '../functions/folderNoteFunctions';
+import { getFolderNote, getFolderNoteName } from '../functions/folderNoteFunctions';
 import type { defaultOverviewSettings } from '../obsidian-folder-overview/src/FolderOverview';
 import { renderGeneral } from './GeneralSettings';
 import { renderFileExplorer } from './FileExplorerSettings';
@@ -396,8 +396,10 @@ export class SettingsTab extends PluginSettingTab {
 				);
 				if (!(folderNote instanceof TFile)) { continue; }
 
-				const folderName = extractFolderName(oldTemplate, folderNote.basename) ?? '';
-				const newFolderNoteName = getFolderNoteName(this.plugin, folderName);
+				// The old name may not contain the folder's name (e.g. "index"), so take it from the folder
+				const newFolderNoteName = getFolderNoteName(this.plugin, folder.name);
+				// The vault's root folder has no name
+				if (!newFolderNoteName.trim()) { continue; }
 				let newPath = '';
 
 				if (this.plugin.settings.storageLocation === 'parentFolder') {
