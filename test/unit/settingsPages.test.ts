@@ -50,6 +50,21 @@ afterEach(() => {
 describe.each(VERSIONS)('the settings in Obsidian %s', (version) => {
 	const below = version === 'below 1.13';
 
+	it('show the names of the files in the tabs again when the folder names are turned off', async () => {
+		const plugin = createPlugin({ 'Garden/index.md': '' }, { folderNoteName: 'index' });
+		const leaf = plugin.app.workspace.getLeaf('tab');
+		await leaf.openFile(plugin.app.vault.getFileByPath('Garden/index.md')!);
+		plugin.tabManager.updateTabs();
+		const page = open(plugin, version);
+		expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('Garden');
+
+		await page.click('Display folder name in tab title');
+		expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('index');
+
+		await page.click('Display folder name in tab title');
+		expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('Garden');
+	});
+
 	it.each<[string, string, string[]]>([
 		['Open folder note in a new tab by default', 'general', ['Focus existing tab instead of creating a new one']],
 		['Auto-create on folder creation', 'general', ['Auto-open after creation', 'Auto-create for attachment folders']],
@@ -822,21 +837,6 @@ describe('the settings below 1.13', () => {
 		expect(page.getNames()).not.toContain(name);
 		await typeName('{{folder_name}}2', 2000);
 		expect(display).toHaveBeenCalledTimes(2);
-	});
-
-	it('show the names of the files in the tabs again when the folder names are turned off', async () => {
-		const plugin = createPlugin({ 'Garden/index.md': '' }, { folderNoteName: 'index' });
-		const leaf = plugin.app.workspace.getLeaf('tab');
-		await leaf.openFile(plugin.app.vault.getFileByPath('Garden/index.md')!);
-		plugin.tabManager.updateTabs();
-		const page = open(plugin, 'below 1.13');
-		expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('Garden');
-
-		await page.click('Display folder name in tab title');
-		expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('index');
-
-		await page.click('Display folder name in tab title');
-		expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('Garden');
 	});
 
 	it('show the margin next to its slider while it is dragged', () => {
