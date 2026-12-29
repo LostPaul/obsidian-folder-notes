@@ -226,10 +226,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.addOption('parentFolder', 'In the parent folder')
 				.setValue(settingsTab.plugin.settings.storageLocation)
 				.onChange(async (value: string) => {
-					if (value !== 'insideFolder' && value !== 'parentFolder' && value !== 'vaultFolder') {
-						return;
-					}
-					settingsTab.plugin.settings.storageLocation = value;
+					settingsTab.plugin.settings.storageLocation = value as 'insideFolder' | 'parentFolder';
 					await settingsTab.plugin.saveSettings();
 					settingsTab.refresh();
 					refreshAllFolderStyles(undefined, settingsTab.plugin);

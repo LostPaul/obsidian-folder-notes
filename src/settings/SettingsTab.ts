@@ -378,11 +378,7 @@ export class SettingsTab extends PluginSettingTab {
 			});
 		}
 		this.settingsPage = containerEl.createDiv({ cls: 'fn-settings-page' });
-		if (plugin.settings.persistentSettingsTab) {
-			this.renderSettingsPage(plugin.settings.settingsTab);
-		} else {
-			this.renderSettingsPage(this.TABS.GENERAL.id);
-		}
+		this.renderSettingsPage(plugin.settings.settingsTab);
 	}
 
 	renameFolderNotes(): void {
@@ -433,7 +429,7 @@ export class SettingsTab extends PluginSettingTab {
 				if (folderNote instanceof TFile) {
 					if (this.plugin.settings.storageLocation === 'parentFolder') {
 						let newPath = '';
-						if (getFolderPathFromString(file.path).trim() === '') {
+						if (getFolderPathFromString(file.path).trim() === '/') {
 							newPath = `${folderNote.name}`;
 						} else {
 							newPath = `${getFolderPathFromString(file.path)}/${folderNote.name}`;
