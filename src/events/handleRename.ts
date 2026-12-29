@@ -343,7 +343,15 @@ async function renameFolderOnFileRename(
 		new Notice('A folder with the same name already exists');
 		return;
 	}
-	void plugin.app.fileManager.renameFile(oldFolder, newFolderPath);
+	try {
+		await plugin.app.fileManager.renameFile(oldFolder, newFolderPath);
+	} catch (error) {
+		// Keep the note and its folder in sync if the folder cannot be renamed,
+		// for example while a sync tool briefly locks it.
+		console.error(error);
+		await plugin.app.fileManager.renameFile(file, oldPath);
+		new Notice('Could not rename the folder, so the folder note was renamed back');
+	}
 }
 
 function updateExcludedFolderPath(
