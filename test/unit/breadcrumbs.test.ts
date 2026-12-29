@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Platform, type TFile } from 'obsidian';
+import { FileView, Platform, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { FrontMatterTitlePluginHandler } from '../../src/events/FrontMatterTitle';
 import {
 	registerFileExplorerObserver, unregisterFileExplorerObserver,
@@ -13,6 +13,7 @@ import { enableFrontMatterTitle } from './enableFrontMatterTitle';
 const files = {
 	'Garden/Garden.md': '', 'Garden/Plants/Rose.md': '', 'Garden/Tools.md': '', 'Rake.md': '',
 	'Garden/Plants/Garden.md': '', 'Yard/Shed.md': '', 'Shed/Shed.md': '',
+	'Pond/Pond.canvas': '', 'Pond/Fish.canvas': '', 'Barn/Barn.base': '', 'Barn/Barn.md': '',
 };
 
 beforeEach(() => {
@@ -53,7 +54,7 @@ function createHeader(): { header: Header; viewEl: HTMLElement; show(path: strin
 
 	function show(path: string): void {
 		const names = path.split('/');
-		titleEl.setText(names.pop()!.replace(/\.md$/, ''));
+		titleEl.setText(names.pop()!.replace(/\.\w+$/, ''));
 		parentEl.empty();
 		header.breadcrumbs = names.map((name, index) => {
 			const breadcrumb = parentEl.createSpan({ cls: 'view-header-breadcrumb', text: name });
@@ -76,13 +77,15 @@ async function openNote(
 	const plugin = createPlugin(files, settings);
 	createFileExplorer(plugin);
 	const { header, show, viewEl } = createHeader();
-	Object.assign(plugin.app.workspace, { getActiveFileView: () => ({ containerEl: viewEl }) });
+	const view = { containerEl: viewEl, file: null as TFile | null };
+	Object.assign(plugin.app.workspace, { getActiveFileView: () => view });
 	plugin.app.workspace.layoutReady = true;
 	prepare(plugin);
 	registerFileExplorerObserver(plugin);
 
 	async function open(newPath: string): Promise<void> {
 		show(newPath);
+		view.file = plugin.app.vault.getFileByPath(newPath);
 		plugin.app.workspace.trigger('layout-change');
 		await vi.advanceTimersByTimeAsync(0);
 	}
@@ -147,6 +150,17 @@ describe('the path above a note', () => {
 		expect(hidesTitle(header)).toBe(false);
 	});
 
+	it.each([
+		['hides', 'Pond/Pond.canvas', true],
+		['shows', 'Pond/Fish.canvas', false],
+		['hides', 'Barn/Barn.md', true],
+		['shows', 'Barn/Barn.base', false],
+	])('%s the title of %s', async (_, path, isHidden) => {
+		const { header } = await openNote(path, { supportedFileTypes: ['md', 'canvas', 'base'] });
+
+		expect(hidesTitle(header)).toBe(isHidden);
+	});
+
 	it('shows the title of a note in an excluded folder after a folder note', async () => {
 		const { header, open } = await openNote('Garden/Garden.md', {}, (plugin) => {
 			const excluded = new ExcludedFolder('Shed', 0, undefined, plugin);
@@ -166,8 +180,17 @@ describe('the path above a note', () => {
 		vi.stubGlobal('requestIdleCallback', requestIdleCallback);
 		const plugin = createPlugin(files);
 		createFileExplorer(plugin);
-		const { header, show } = createHeader();
-		show('Garden/Tools.md');
+		const { header, show, viewEl } = createHeader();
+		show('Pond/Pond.canvas');
+		const view: unknown = Object.assign(Object.create(FileView.prototype), {
+			containerEl: viewEl, file: plugin.app.vault.getFileByPath('Pond/Pond.canvas'),
+		});
+		const views = [view, { containerEl: createHeader().viewEl }, { containerEl: createDiv() }];
+		vi.spyOn(plugin.app.workspace, 'iterateAllLeaves').mockImplementation((callback) => {
+			views.forEach((v) => {
+				callback({ view: v } as WorkspaceLeaf);
+			});
+		});
 
 		registerFileExplorerObserver(plugin);
 		await vi.advanceTimersByTimeAsync(2000);
@@ -176,7 +199,8 @@ describe('the path above a note', () => {
 		const workspace = plugin.app.workspace as unknown as { setLayoutReady__(): void };
 		workspace.setLayoutReady__();
 		await vi.advanceTimersByTimeAsync(2000);
-		expect(header.breadcrumbs[0].dataset.path).toBe('Garden');
+		expect(header.breadcrumbs[0].dataset.path).toBe('Pond');
+		expect(hidesTitle(header)).toBe(true);
 	});
 
 	it('shows the title from Front Matter Title', async () => {
