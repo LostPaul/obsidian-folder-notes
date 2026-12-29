@@ -13,6 +13,7 @@ import {
 import type FolderNotesPlugin from './main';
 import {
 	getFolderNote,
+	hasFolderNote,
 	createFolderNote,
 	deleteFolderNote,
 	turnIntoFolderNote,
@@ -101,6 +102,7 @@ export class Commands {
 				const folder = file.parent;
 				if (!(folder instanceof TFolder)) return false;
 				if (folder.path === '' || folder.path === '/') return false;
+				if (hasFolderNote(this.plugin, folder.path)) return false;
 				if (checking) return true;
 				void createFolderNote(this.plugin, folder.path, true, '.md', false);
 			},
@@ -117,6 +119,7 @@ export class Commands {
 					const folder = file.parent;
 					if (!(folder instanceof TFolder)) return false;
 					if (folder.path === '' || folder.path === '/') return false;
+					if (hasFolderNote(this.plugin, folder.path)) return false;
 					if (checking) return true;
 					void createFolderNote(this.plugin, folder.path, true, '.' + fileType, false);
 				},

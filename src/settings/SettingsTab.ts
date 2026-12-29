@@ -44,7 +44,7 @@ export interface FolderNotesSettings {
 	newFolderNoteName: string;
 	folderNoteType: string;
 	disableFolderHighlighting: boolean;
-	storageLocation: 'insideFolder' | 'parentFolder' | 'vaultFolder';
+	storageLocation: 'insideFolder' | 'parentFolder';
 	syncDelete: boolean;
 	defaultOverview: defaultOverviewSettings;
 	useSubmenus: boolean;
