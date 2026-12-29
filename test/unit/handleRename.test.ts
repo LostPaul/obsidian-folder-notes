@@ -84,14 +84,15 @@ describe('renaming a folder', () => {
 	});
 
 	it.each([
-		['the names are not kept in sync', { syncFolderName: false }, false],
-		['the folder is excluded from the name sync', {}, true],
-	])('leaves its note alone if %s', async (_, settings, disableSync) => {
+		['the names are not kept in sync', { syncFolderName: false }, {}],
+		['the folder is excluded from the name sync', {}, { disableSync: true }],
+		['the note is detached', {}, { detached: true, disableSync: true }],
+	])('leaves its note alone if %s', async (_, settings, options) => {
 		const { explorer, plugin } = createMarkingPlugin(
 			{ 'Projects/Garden.md': '', 'Projects/Garden/Plants.md': '' },
 			{ storageLocation: 'parentFolder', ...settings },
 		);
-		if (disableSync) exclude(plugin, 'Projects/Garden', { disableSync });
+		exclude(plugin, 'Projects/Garden', options);
 		expect(explorer.getClasses('Projects/Garden.md')).toContain('is-folder-note');
 
 		await rename(plugin, 'Projects/Garden', 'Projects/Yard');
