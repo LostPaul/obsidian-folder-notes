@@ -308,7 +308,7 @@ async function updateFolderNamesInPath(
 			const filePath = path + (viewHeaderTitle as HTMLElement).innerText.trim() + '.md';
 			const file = plugin.app.vault.getAbstractFileByPath(
 				filePath);
-			const folder = getFolderNoteFolder(plugin, folderNote, file?.name ?? '');
+			const folder = getFolderNoteFolder(plugin, folderNote.path);
 			if (folder && file && file.path === folderNote?.path && file.parent?.path !== '/') {
 				viewHeaderTitle.parentElement?.classList.add('hide-folder-note-title-in-path');
 				viewHeaderTitle.classList.add('path-is-folder-note');

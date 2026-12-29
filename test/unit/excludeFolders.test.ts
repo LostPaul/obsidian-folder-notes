@@ -9,6 +9,8 @@ import { getExcludedFoldersByPattern } from '../../src/ExcludeFolders/functions/
 import {
 	getWhitelistedFoldersByPattern,
 } from '../../src/ExcludeFolders/functions/whitelistPatternFunctions';
+import { refreshAllFolderStyles } from '../../src/functions/styleFunctions';
+import { createFileExplorer } from './createFileExplorer';
 import { createPlugin } from './createPlugin';
 
 function excludeFolder(
@@ -317,4 +319,17 @@ describe('a new rule', () => {
 			expect(first.id).not.toBe(second.id);
 		},
 	);
+});
+
+describe('the marks in the file explorer', () => {
+	it.each([true, false])('are there unless folder notes are turned off: %s', (disableFolderNote) => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		const explorer = createFileExplorer(plugin);
+		excludeFolder(plugin, 'Garden', { disableFolderNote });
+
+		refreshAllFolderStyles(true, plugin);
+
+		expect(explorer.getClasses('Garden').includes('has-folder-note')).toBe(!disableFolderNote);
+		expect(explorer.getClasses('Garden/Garden.md').includes('is-folder-note')).toBe(!disableFolderNote);
+	});
 });

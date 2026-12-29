@@ -374,7 +374,6 @@ describe('turnIntoFolderNote', () => {
 	] as const)('moves the note to its place in %s storage and marks both', async (
 		storageLocation, notePath,
 	) => {
-		vi.useFakeTimers();
 		const plugin = createPlugin({ 'Projects/Garden/Plants.md': 'My plants' }, { storageLocation });
 		const explorer = createFileExplorer(plugin);
 
@@ -387,9 +386,7 @@ describe('turnIntoFolderNote', () => {
 		expect(explorer.getClasses('Projects/Garden')).toEqual(
 			expect.arrayContaining(['has-folder-note', 'fn-is-active']),
 		);
-		const updated = createFileExplorer(plugin);
-		await vi.advanceTimersByTimeAsync(1000);
-		expect(updated.getClasses(notePath)).toContain('is-folder-note');
+		expect(explorer.getClasses(notePath)).toContain('is-folder-note');
 	});
 
 	it('asks before it replaces a folder note', async () => {
@@ -645,16 +642,14 @@ describe('getFolderNoteFolder', () => {
 		['insideFolder', '{{folder_name}}', 'Projects/Garden/Garden.md'],
 		['insideFolder', 'index', 'Projects/Garden/index.md'],
 		['parentFolder', '{{folder_name}}', 'Projects/Garden.md'],
-	] as const)('finds the folder in %s storage with the name %s, by file and by path', (
+	] as const)('finds the folder in %s storage with the name %s', (
 		storageLocation, folderNoteName, notePath,
 	) => {
 		const plugin = createPlugin(
 			{ [notePath]: '', 'Projects/Garden/Plants.md': '' }, { storageLocation, folderNoteName },
 		);
-		const note = getFile(plugin, notePath);
 
-		expect(getFolderNoteFolder(plugin, note, note.basename)?.path).toBe('Projects/Garden');
-		expect(getFolderNoteFolder(plugin, notePath, note.basename)?.path).toBe('Projects/Garden');
+		expect(getFolderNoteFolder(plugin, notePath)?.path).toBe('Projects/Garden');
 	});
 
 	it('finds nothing for a name that is not a folder note name, or without a folder', () => {
@@ -663,7 +658,7 @@ describe('getFolderNoteFolder', () => {
 			{ storageLocation: 'parentFolder', folderNoteName: '_{{folder_name}}' },
 		);
 
-		expect(getFolderNoteFolder(plugin, 'Projects/Rose.md', 'Rose')).toBeNull();
-		expect(getFolderNoteFolder(plugin, 'Projects/_Rose.md', '_Rose')).toBeNull();
+		expect(getFolderNoteFolder(plugin, 'Projects/Rose.md')).toBeNull();
+		expect(getFolderNoteFolder(plugin, 'Projects/_Rose.md')).toBeNull();
 	});
 });
