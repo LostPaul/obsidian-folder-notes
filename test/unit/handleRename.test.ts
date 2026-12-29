@@ -209,21 +209,21 @@ describe('renaming a folder note', () => {
 	});
 
 	it.each([
-		['insideFolder', 'Garden/Garden.md', 'Garden/Yard.md'],
-		['parentFolder', 'Garden.md', 'Yard.md'],
+		['insideFolder', 'Projects/Garden/Garden.md', 'Projects/Garden/Yard.md'],
+		['parentFolder', 'Projects/Garden.md', 'Projects/Yard.md'],
 	] as const)('leaves a folder excluded from the name sync alone in %s storage', async (
 		storageLocation, path, newPath,
 	) => {
 		const { explorer, plugin } = createMarkingPlugin(
-			{ [path]: '', 'Garden/Plants.md': '' }, { storageLocation },
+			{ [path]: '', 'Projects/Garden/Plants.md': '' }, { storageLocation },
 		);
-		exclude(plugin, 'Garden', { disableSync: true });
+		exclude(plugin, 'Projects/Garden', { disableSync: true });
 
 		await rename(plugin, path, newPath);
 		await settle();
 
-		expect(getFilePaths(plugin)).toEqual(['Garden/Plants.md', newPath]);
-		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+		expect(getFilePaths(plugin)).toEqual(['Projects/Garden/Plants.md', newPath]);
+		expect(explorer.getClasses('Projects/Garden')).not.toContain('has-folder-note');
 		expect(explorer.getClasses(newPath)).not.toContain('is-folder-note');
 	});
 
