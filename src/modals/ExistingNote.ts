@@ -5,7 +5,6 @@ import {
 	type App,
 	type TFile,
 	type TFolder,
-	type TAbstractFile,
 } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import { turnIntoFolderNote } from '../functions/folderNoteFunctions';
@@ -14,13 +13,13 @@ export default class ExistingFolderNoteModal extends Modal {
 	app: App;
 	file: TFile;
 	folder: TFolder;
-	folderNote: TAbstractFile;
+	folderNote: TFile;
 	constructor(
 		app: App,
 		plugin: FolderNotesPlugin,
 		file: TFile,
 		folder: TFolder,
-		folderNote: TAbstractFile,
+		folderNote: TFile,
 	) {
 		super(app);
 		this.plugin = plugin;

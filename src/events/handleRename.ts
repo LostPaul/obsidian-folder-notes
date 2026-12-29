@@ -2,6 +2,7 @@ import { TFile, TFolder, Notice, type TAbstractFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import {
 	buildFullPath, extractFolderName, getFolderNote, getFolderNoteFolder, getFolderNoteName,
+	isFolderNoteBeingReplaced,
 } from '../functions/folderNoteFunctions';
 import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
@@ -155,7 +156,7 @@ export async function handleFileRename(
 		return;
 	}
 
-	if (oldFolder && isNameSyncEnabled(plugin, oldFolder)) {
+	if (oldFolder && !isFolderNoteBeingReplaced(file) && isNameSyncEnabled(plugin, oldFolder)) {
 		return renameFolderOnFileRename(file, oldPath, oldFolder, plugin);
 	}
 }

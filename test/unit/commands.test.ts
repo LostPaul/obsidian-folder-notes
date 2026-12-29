@@ -136,8 +136,9 @@ describe('the commands for the folder of the open note', () => {
 		await openFile(plugin, 'Yard/Tools.md');
 		expect(getAvailable()).toEqual([TURN_INTO, CREATE, CREATE_CANVAS]);
 		await openFile(plugin, 'Garden/Garden.md');
-		expect(getAvailable()).toEqual(expect.arrayContaining([DELETE, OPEN]));
-		expect(getAvailable()).not.toContain(TURN_INTO);
+		expect(getAvailable()).toEqual([DELETE, OPEN]);
+		detachFolderNote(plugin, plugin.app.vault.getFileByPath('Garden/Garden.md')!);
+		expect(getAvailable()).toEqual([CREATE, CREATE_CANVAS, DELETE, OPEN]);
 	});
 
 	it('change nothing while Obsidian only asks whether they are available', async () => {

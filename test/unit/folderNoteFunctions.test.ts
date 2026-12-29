@@ -8,6 +8,8 @@ import {
 import {
 	refreshAllFolderStyles, showFolderNoteInFileExplorer,
 } from '../../src/functions/styleFunctions';
+import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
+import { handleRename } from '../../src/events/handleRename';
 import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
 
@@ -33,6 +35,11 @@ async function openInNewTab(plugin: FolderNotesPlugin, path: string): Promise<Wo
 	const leaf = plugin.app.workspace.getLeaf('tab');
 	await leaf.openFile(getFile(plugin, path));
 	return leaf;
+}
+
+/** Reacts to renames, as the plugin does in Obsidian. */
+function watchRenames(plugin: FolderNotesPlugin): void {
+	plugin.app.vault.on('rename', (file, oldPath) => handleRename(file, oldPath, plugin));
 }
 
 /** Installs community plugins, by their id. */
@@ -214,12 +221,12 @@ describe('createFolderNote', () => {
 		const bytes = [37, 80, 68, 70, 0, 255, 254, 128];
 		await plugin.app.vault.createBinary('Template.pdf', new Uint8Array(bytes).buffer);
 
+		const create = vi.spyOn(plugin.app.vault, 'create');
 		await createFolderNote(plugin, 'Garden', true, '.pdf');
 
-		await vi.waitFor(async () => {
-			const content = await plugin.app.vault.readBinary(getFile(plugin, 'Garden/Garden.pdf'));
-			expect([...new Uint8Array(content)]).toEqual(bytes);
-		});
+		const content = await plugin.app.vault.readBinary(getFile(plugin, 'Garden/Garden.pdf'));
+		expect([...new Uint8Array(content)]).toEqual(bytes);
+		expect(create).not.toHaveBeenCalled();
 	});
 
 	it('opens a folder note that exists already and does not change it', async () => {
@@ -262,6 +269,87 @@ describe('createFolderNote', () => {
 		expect(plugin.settings.excludeFolders.map(({ path }) => path)).toEqual(['Yard']);
 		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
 		expect(explorer.getClasses('Garden/Garden.md')).toContain('is-folder-note');
+	});
+
+	it.each(['.canvas', undefined])('does not turn a folder note into another file type: %s', async (extension) => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'My plants' }, { folderNoteType: '.canvas' });
+		const explorer = createFileExplorer(plugin);
+
+		await createFolderNote(plugin, 'Garden', true, extension);
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('My plants');
+		expect(getActivePath(plugin)).toBe('Garden/Garden.md');
+		expect(explorer.getClasses('Garden/Garden.md')).toContain('is-folder-note');
+	});
+
+	it('does not fill a folder note from a template of another file type', async () => {
+		const plugin = createPlugin(
+			{ 'Garden/Garden.md': '', 'Template.canvas': '{"nodes":[]}' }, { templatePath: 'Template.canvas' },
+		);
+		installPlugins(plugin);
+
+		await createFolderNote(plugin, 'Garden', false, '.canvas');
+		await new Promise((resolve) => window.setTimeout(resolve));
+
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('');
+	});
+
+	it('keeps a detached note of another file type under another name', async () => {
+		const plugin = createPlugin({
+			'Garden/Garden.md': 'My plants', 'Garden/Garden (1).md': 'Another note',
+		});
+		watchRenames(plugin);
+		detachFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+
+		await createFolderNote(plugin, 'Garden', false, '.canvas');
+
+		expect(getFilePaths(plugin)).toEqual([
+			'Garden/Garden (1).md', 'Garden/Garden (2).md', 'Garden/Garden.canvas',
+		]);
+		expect(await readFile(plugin, 'Garden/Garden (2).md')).toBe('My plants');
+		expect(await readFile(plugin, 'Garden/Garden.canvas')).toBe('');
+		expect(plugin.settings.excludeFolders).toEqual([]);
+	});
+
+	it.each(['md', 'excalidraw'])('attaches a detached drawing again: .%s', async (fileType) => {
+		const notePath = `Garden/Garden.${fileType}`;
+		const plugin = createPlugin(
+			{ [notePath]: 'My drawing' }, { supportedFileTypes: ['md', 'excalidraw'] },
+		);
+		detachFolderNote(plugin, getFile(plugin, notePath));
+
+		await createFolderNote(plugin, 'Garden', false, '.excalidraw');
+
+		expect(getFilePaths(plugin)).toEqual([notePath]);
+		expect(await readFile(plugin, notePath)).toBe('My drawing');
+		expect(plugin.settings.excludeFolders).toEqual([]);
+	});
+
+	it('attaches a new folder note if the detached one got another name', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'My plants' });
+		const explorer = createFileExplorer(plugin);
+		detachFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
+		await plugin.app.vault.rename(getFile(plugin, 'Garden/Garden.md'), 'Garden/Old.md');
+
+		await createFolderNote(plugin, 'Garden', false);
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Garden/Old.md']);
+		expect(plugin.settings.excludeFolders).toEqual([]);
+		refreshAllFolderStyles(true, plugin);
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+	});
+
+	it('moves a given note even if the folder was detached', async () => {
+		const plugin = createPlugin({ 'Garden/': '', 'Garden.md': 'My plants' });
+		plugin.settings.excludeFolders.push(
+			Object.assign(new ExcludedFolder('Garden', 0, undefined, plugin), { detached: true }),
+		);
+
+		await createFolderNote(plugin, 'Garden', false, '.md', false, getFile(plugin, 'Garden.md'));
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		expect(plugin.settings.excludeFolders).toEqual([]);
 	});
 
 	it('marks the folder, and the note once the file explorer shows it', async () => {
@@ -389,6 +477,17 @@ describe('turnIntoFolderNote', () => {
 		expect(explorer.getClasses(notePath)).toContain('is-folder-note');
 	});
 
+	it('highlights only the folder of the new folder note', async () => {
+		const plugin = createPlugin({ 'Garden/Plants.md': '', 'Yard/Tools.md': '' });
+		const explorer = createFileExplorer(plugin);
+		await turnIntoFolderNote(plugin, getFile(plugin, 'Yard/Tools.md'), getFolderByPath(plugin, 'Yard'));
+
+		await turnIntoFolderNote(plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'));
+
+		expect(explorer.getClasses('Garden')).toContain('fn-is-active');
+		expect(explorer.getClasses('Yard')).not.toContain('fn-is-active');
+	});
+
 	it('asks before it replaces a folder note', async () => {
 		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
 		const dialogs = watchDialogs();
@@ -427,26 +526,87 @@ describe('turnIntoFolderNote', () => {
 		expect(await readFile(plugin, newNote)).toBe('New');
 		expect(dialogs).toEqual([]);
 		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses(oldNote)).not.toContain('is-folder-note');
 	});
 
-	it('turns the name sync of the folder off only while it renames the old folder note', async () => {
-		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
-		// The settings for a folder that the user excludes must not matter here.
-		plugin.settings.excludeFolderDefaultSettings.disableSync = false;
-		const excludedDuringRename: unknown[] = [];
-		plugin.app.vault.on('rename', (_, oldPath) => {
-			if (oldPath !== 'Garden/Garden.md') return;
-			const excluded = plugin.settings.excludeFolders;
-			excludedDuringRename.push(...excluded.map(({ path, disableSync }) => [path, disableSync]));
-		});
+	it.each([
+		['Garden/Garden.canvas', 'Garden/Plants.md', 'md', 'canvas'],
+		['Garden/Garden.md', 'Garden/Plants.canvas', 'canvas', 'md'],
+	])('keeps the file type of the old folder note: %s', async (oldPath, newPath, newType, oldType) => {
+		const plugin = createPlugin({ [oldPath]: 'Old', [newPath]: 'New' });
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, newPath), getFolderByPath(plugin, 'Garden'), getFile(plugin, oldPath), true,
+		);
+
+		const oldNote = getFilePaths(plugin).find((path) => path.includes('('))!;
+		expect(oldNote).toMatch(new RegExp(`^Garden/Garden \\(\\d+\\)\\.${oldType}$`));
+		expect(await readFile(plugin, oldNote)).toBe('Old');
+		expect(await readFile(plugin, `Garden/Garden.${newType}`)).toBe('New');
+	});
+
+	it.each([
+		['is not excluded', undefined],
+		['is excluded with the name sync on', false],
+		['is excluded with the name sync off', true],
+	])('keeps the folder and its settings if it %s', async (_, disableSync) => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'Old', 'Garden/Plants.md': 'New' });
+		if (disableSync !== undefined) {
+			const excluded = new ExcludedFolder('Garden', 0, undefined, plugin);
+			plugin.settings.excludeFolders.push(Object.assign(excluded, { disableSync }));
+		}
+		const excludedBefore = structuredClone(plugin.settings.excludeFolders);
+		watchRenames(plugin);
 
 		await turnIntoFolderNote(
 			plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'),
 			getFile(plugin, 'Garden/Garden.md'), true,
 		);
 
-		expect(excludedDuringRename).toEqual([['Garden', true]]);
-		await vi.waitFor(() => expect(plugin.settings.excludeFolders).toEqual([]));
+		expect(getFilePaths(plugin)).toEqual([
+			expect.stringMatching(/^Garden\/Garden \(\d+\)\.md$/), 'Garden/Garden.md',
+		]);
+		expect(await readFile(plugin, 'Garden/Garden.md')).toBe('New');
+		expect(plugin.settings.excludeFolders).toEqual(excludedBefore);
+	});
+
+	it('syncs the names again after the old folder note was renamed', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'Old', 'Garden/Plants.md': 'New' });
+		const oldNote = getFile(plugin, 'Garden/Garden.md');
+		watchRenames(plugin);
+		const folder = getFolderByPath(plugin, 'Garden');
+		await turnIntoFolderNote(plugin, getFile(plugin, 'Garden/Plants.md'), folder, oldNote, true);
+		await turnIntoFolderNote(plugin, oldNote, folder, getFile(plugin, 'Garden/Garden.md'), true);
+
+		await plugin.app.fileManager.renameFile(oldNote, 'Garden/Yard.md');
+
+		await vi.waitFor(() => expect(folder.path).toBe('Yard'));
+	});
+
+	it('attaches a detached note again', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': 'My plants' });
+		const explorer = createFileExplorer(plugin);
+		const note = getFile(plugin, 'Garden/Garden.md');
+		detachFolderNote(plugin, note);
+
+		await turnIntoFolderNote(plugin, note, getFolderByPath(plugin, 'Garden'), note);
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		expect(plugin.settings.excludeFolders).toEqual([]);
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses('Garden/Garden.md')).toContain('is-folder-note');
+	});
+
+	it('marks the note of a folder at the vault root in parentFolder storage', async () => {
+		const plugin = createPlugin({ 'Garden/Plants.md': '' }, { storageLocation: 'parentFolder' });
+		const explorer = createFileExplorer(plugin);
+
+		await turnIntoFolderNote(
+			plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'),
+		);
+
+		expect(getFilePaths(plugin)).toEqual(['Garden.md']);
+		expect(explorer.getClasses('Garden.md')).toContain('is-folder-note');
 	});
 
 	it('replaces a detached note without a dialog and forgets that it was detached', async () => {
