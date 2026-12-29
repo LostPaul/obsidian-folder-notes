@@ -477,6 +477,17 @@ describe('turnIntoFolderNote', () => {
 		expect(explorer.getClasses(notePath)).toContain('is-folder-note');
 	});
 
+	it('highlights only the folder of the new folder note', async () => {
+		const plugin = createPlugin({ 'Garden/Plants.md': '', 'Yard/Tools.md': '' });
+		const explorer = createFileExplorer(plugin);
+		await turnIntoFolderNote(plugin, getFile(plugin, 'Yard/Tools.md'), getFolderByPath(plugin, 'Yard'));
+
+		await turnIntoFolderNote(plugin, getFile(plugin, 'Garden/Plants.md'), getFolderByPath(plugin, 'Garden'));
+
+		expect(explorer.getClasses('Garden')).toContain('fn-is-active');
+		expect(explorer.getClasses('Yard')).not.toContain('fn-is-active');
+	});
+
 	it('asks before it replaces a folder note', async () => {
 		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
 		const dialogs = watchDialogs();
@@ -515,6 +526,7 @@ describe('turnIntoFolderNote', () => {
 		expect(await readFile(plugin, newNote)).toBe('New');
 		expect(dialogs).toEqual([]);
 		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+		expect(explorer.getClasses(oldNote)).not.toContain('is-folder-note');
 	});
 
 	it.each([
