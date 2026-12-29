@@ -57,6 +57,17 @@ export default class WhitelistPatternSettings extends Modal {
 					}),
 			);
 
+		new Setting(contentEl)
+			.setName('Hide folder note in file explorer')
+			.setDesc('Choose if the folder note should be hidden in the file explorer')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.pattern.hideInFileExplorer)
+					.onChange(async (value) => {
+						this.pattern.hideInFileExplorer = value;
+						await this.plugin.saveSettings(true);
+					}),
+			);
 
 		new Setting(contentEl)
 			.setName('Open folder note when clicking on the folder')

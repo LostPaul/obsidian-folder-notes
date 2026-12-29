@@ -5,6 +5,7 @@ import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
 import { ExcludePattern } from '../../src/ExcludeFolders/ExcludePattern';
 import { RULE_ORDER_HELP } from '../../src/ExcludeFolders/functions/ruleFunctions';
 import { FrontMatterTitlePluginHandler } from '../../src/events/FrontMatterTitle';
+import { refreshAllFolderStyles } from '../../src/functions/styleFunctions';
 import type { FolderNotesSettings } from '../../src/settings/SettingsTab';
 import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
@@ -105,6 +106,47 @@ describe.each(VERSIONS)('the settings in Obsidian %s', (version) => {
 		expect(page.getDropdown('Storage location').value).toBe('parentFolder');
 		expect(getShown()).toEqual(others);
 		expect((await getSaved(plugin)).storageLocation).toBe('parentFolder');
+	});
+
+	it('draw the marks in the file explorer again for another storage location', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Shed/Tools.md': '', 'Shed.md': '' });
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(true, plugin);
+		const getMarked = (): string[] => ['Garden', 'Garden/Garden.md', 'Shed', 'Shed.md'].filter((path) =>
+			explorer.getClasses(path).some((cls) => ['has-folder-note', 'is-folder-note'].includes(cls)));
+		const page = open(plugin, version);
+		expect(getMarked()).toEqual(['Garden', 'Garden/Garden.md']);
+
+		await page.choose('Storage location', 'parentFolder');
+		expect(getMarked()).toEqual(['Shed', 'Shed.md']);
+
+		await page.choose('Storage location', 'insideFolder');
+		expect(getMarked()).toEqual(['Garden', 'Garden/Garden.md']);
+	});
+
+	it('draw the marks in the file explorer again once they are closed, and after each later change', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Shed/index.md': '' });
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(true, plugin);
+		const getMarked = (): string[] => ['Garden/Garden.md', 'Shed/index.md'].filter((path) =>
+			explorer.getClasses(path).includes('is-folder-note'));
+		const page = open(plugin, version);
+
+		await page.type('Folder note name template', 'index');
+		expect(getMarked()).toEqual(['Garden/Garden.md']);
+
+		page.settingsTab.hide();
+		expect(getMarked()).toEqual(['Shed/index.md']);
+
+		plugin.settings.folderNoteName = '{{folder_name}}';
+		await plugin.saveSettings();
+		expect(getMarked()).toEqual(['Garden/Garden.md']);
+	});
+
+	it('offer Bases as long as they are not supported', () => {
+		const page = open(createPlugin({}, { supportedFileTypes: ['md', 'canvas', 'excalidraw'] }), version);
+
+		expect(Object.keys(page.getOptions('Supported file types'))).toEqual(['base', 'custom', '+']);
 	});
 
 	it.each<['parentFolder' | 'insideFolder', string, string]>([
@@ -518,12 +560,6 @@ describe('the settings in Obsidian 1.13', () => {
 		expect(page.getNames()).not.toContain(name);
 	});
 
-	it('offer Bases as long as they are not supported', () => {
-		const page = open(createPlugin({}, { supportedFileTypes: ['md', 'canvas', 'excalidraw'] }), '1.13');
-
-		expect(Object.keys(page.getOptions('Supported file types'))).toEqual(['base', 'custom', '+']);
-	});
-
 	it.each([
 		['canvas', ['canvas'], '.canvas'],
 		['.canvas', ['md'], '.md'],
@@ -859,6 +895,32 @@ describe('the settings below 1.13', () => {
 		expect(page.getNames()).not.toContain(name);
 		await typeName('{{folder_name}}2', 2000);
 		expect(display).toHaveBeenCalledTimes(2);
+	});
+
+	it('hide the setting for the tab title again if the name was fixed when they were opened', async () => {
+		vi.useFakeTimers();
+		const page = open(createPlugin({}, { folderNoteName: 'index' }), 'below 1.13');
+		const name = 'Display folder name in tab title';
+		expect(page.getNames()).toContain(name);
+
+		void page.type('Folder note name template', '{{folder_name}}');
+		await vi.advanceTimersByTimeAsync(2000);
+
+		expect(page.getNames()).not.toContain(name);
+	});
+
+	it('stay closed when they are closed right after a name was typed', async () => {
+		vi.useFakeTimers();
+		const plugin = createPlugin();
+		const page = open(plugin, 'below 1.13');
+		void page.type('Folder note name template', 'index');
+		await vi.advanceTimersByTimeAsync(1000);
+
+		page.settingsTab.hide();
+		await vi.advanceTimersByTimeAsync(2000);
+
+		expect(page.getNames()).toEqual([]);
+		expect(plugin.settingsOpened).toBe(false);
 	});
 
 	it('show the margin next to its slider while it is dragged', () => {

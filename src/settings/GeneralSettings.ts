@@ -14,6 +14,7 @@ let debounceTimer: number | undefined;
 // eslint-disable-next-line complexity -- renders every general setting in one pass
 export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	const containerEl = settingsTab.settingsPage;
+	const showsTabTitleSetting = !settingsTab.plugin.settings.folderNoteName.includes('{{folder_name}}');
 	const nameSetting = new Setting(containerEl)
 		.setName('Folder note name template')
 		.setDesc('All folder notes will use this name. Use {{folder_name}} to insert the folder’s name. Existing notes won’t update automatically; click on the button to apply the new name.')
@@ -28,16 +29,10 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					window.clearTimeout(debounceTimer);
 					const FOLDER_NOTE_NAME_DEBOUNCE_MS = 2000;
 					debounceTimer = window.setTimeout(() => {
-						if (!value.includes('{{folder_name}}')) {
-							if (!settingsTab.showFolderNameInTabTitleSetting) {
-								settingsTab.refresh();
-								settingsTab.showFolderNameInTabTitleSetting = true;
-							}
-						} else {
-							if (settingsTab.showFolderNameInTabTitleSetting) {
-								settingsTab.refresh();
-								settingsTab.showFolderNameInTabTitleSetting = false;
-							}
+						// The settings may have been closed in the meantime.
+						if (!settingsTab.plugin.settingsOpened) { return; }
+						if (value.includes('{{folder_name}}') === showsTabTitleSetting) {
+							settingsTab.refresh();
 						}
 					}, FOLDER_NOTE_NAME_DEBOUNCE_MS);
 				}),
@@ -59,7 +54,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	nameSetting.infoEl.appendText('Requires a restart to take effect');
 	nameSetting.infoEl.style.color = settingsTab.app.vault.getConfig('accentColor') as string || '#7d5bed';
 
-	if (!settingsTab.plugin.settings.folderNoteName.includes('{{folder_name}}')) {
+	if (showsTabTitleSetting) {
 		new Setting(containerEl)
 			.setName('Display folder name in tab title')
 			.setDesc('Use the actual folder name in the tab title instead of the custom folder note name (e.g., "folder note").')
@@ -143,9 +138,9 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	});
 
 	if (
-		!settingsTab.plugin.settings.supportedFileTypes.includes('md') ||
-		!settingsTab.plugin.settings.supportedFileTypes.includes('canvas') ||
-		!settingsTab.plugin.settings.supportedFileTypes.includes('excalidraw')
+		['md', 'canvas', 'base', 'excalidraw'].some(
+			(type) => !settingsTab.plugin.settings.supportedFileTypes.includes(type),
+		)
 	) {
 		setting0.addDropdown((dropdown) => {
 			const options = [
@@ -229,7 +224,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					settingsTab.plugin.settings.storageLocation = value as 'insideFolder' | 'parentFolder';
 					await settingsTab.plugin.saveSettings();
 					settingsTab.refresh();
-					refreshAllFolderStyles(undefined, settingsTab.plugin);
+					refreshAllFolderStyles(true, settingsTab.plugin);
 				}),
 		)
 		.addButton((button) =>

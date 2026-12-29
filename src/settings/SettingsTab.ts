@@ -13,6 +13,7 @@ import { renderPath } from './PathSettings';
 import { renderFolderOverview } from './FolderOverviewSettings';
 import { renderExcludeFolders } from './ExcludedFoldersSettings';
 import { getFolderPathFromString } from '../functions/utils';
+import { refreshAllFolderStyles } from '../functions/styleFunctions';
 import type { WhitelistedFolder } from '../ExcludeFolders/WhitelistFolder';
 import type { WhitelistedPattern } from '../ExcludeFolders/WhitelistPattern';
 import { generateId } from '../functions/generateId';
@@ -218,7 +219,6 @@ export class SettingsTab extends PluginSettingTab {
 	app!: App;
 	excludeFolders!: ExcludedFolder[];
 	settingsPage!: HTMLElement;
-	showFolderNameInTabTitleSetting!: boolean;
 	constructor(app: App, plugin: FolderNotesPlugin) {
 		super(app, plugin);
 	}
@@ -448,7 +448,12 @@ export class SettingsTab extends PluginSettingTab {
 		new Notice('Finished switching storage location');
 	}
 
-	onClose(): void {
+	/** Called by Obsidian when the settings are closed or another tab is opened. */
+	hide(): void {
+		super.hide();
+		if (!this.plugin.settingsOpened) { return; }
 		this.plugin.settingsOpened = false;
+		// While the settings are open, saving them doesn't draw the marks in the file explorer again.
+		refreshAllFolderStyles(true, this.plugin);
 	}
 }

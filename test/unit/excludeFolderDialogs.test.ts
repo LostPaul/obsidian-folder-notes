@@ -83,6 +83,7 @@ const DIALOGS: Record<string, RuleDialog> = {
 			['Enable folder name sync', 'enableSync'],
 			['Allow auto creation of folder notes in this folder', 'enableAutoCreate'],
 			['Show folder in folder overview', 'showInFolderOverview'],
+			['Hide folder note in file explorer', 'hideInFileExplorer'],
 			['Open folder note when clicking on the folder', 'enableFolderNote'],
 			['Don\'t collapse folder when opening folder note', 'disableCollapsing'],
 		],
@@ -214,8 +215,8 @@ describe('the marks in the file explorer', () => {
 		expect(isMarked(SUBFOLDER_NOTE)).toBe(false);
 	});
 
-	it('follow "Hide folder note in file explorer" of a whitelisted folder', async () => {
-		const { isMarked, plugin } = openRuleDialog('a whitelisted folder');
+	it.each(['a whitelisted folder', 'a whitelisted pattern'])('follow "Hide folder note in file explorer" of %s', async (name) => {
+		const { isMarked, plugin } = openRuleDialog(name);
 		plugin.settings.excludeFolders = [new ExcludedFolder('Garden', 0, undefined, plugin)];
 		refreshAllFolderStyles(true, plugin);
 		expect(isMarked(NOTE)).toBe(false);
