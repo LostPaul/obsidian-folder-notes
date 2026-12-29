@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type FolderNotesPlugin from '../../src/main';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
 import { ExcludePattern } from '../../src/ExcludeFolders/ExcludePattern';
+import { RULE_ORDER_HELP } from '../../src/ExcludeFolders/functions/ruleFunctions';
 import { FrontMatterTitlePluginHandler } from '../../src/events/FrontMatterTitle';
 import type { FolderNotesSettings } from '../../src/settings/SettingsTab';
 import { createFileExplorer } from './createFileExplorer';
@@ -368,6 +369,27 @@ describe.each(VERSIONS)('the settings in Obsidian %s', (version) => {
 		const saved = (await getSaved(plugin)).excludeFolders;
 		expect(saved.map(({ path, position, type: ruleType }) => [path, position, ruleType]))
 			.toEqual([['Garden', 0, 'folder'], ['', 1, 'folder']]);
+	});
+
+	it('show an excluded pattern as a pattern also while it is empty', () => {
+		const plugin = createPlugin();
+		plugin.settings.excludeFolders = [new ExcludePattern('', 0, undefined, plugin)];
+
+		const page = open(plugin, version, 'exclude_folders');
+
+		expect((page.settingsTab.containerEl.find('.fn-exclude-folder-path input') as HTMLInputElement).placeholder)
+			.toBe('Pattern');
+	});
+
+	it('say which excluded or whitelisted folder counts if several cover the same folder', async () => {
+		const plugin = createPlugin();
+		const page = open(plugin, version, 'exclude_folders');
+		expect(page.settingsTab.containerEl.textContent).toContain(RULE_ORDER_HELP);
+
+		if (below) await page.click('Whitelisted folders', 'Manage');
+		else page.getRow('Whitelisted folders').click();
+
+		expect(getDialog()!.textContent).toContain(RULE_ORDER_HELP);
 	});
 
 	it('do not show the excluded folders that the plugin manages itself', () => {

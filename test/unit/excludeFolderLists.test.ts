@@ -184,6 +184,40 @@ describe.each<RuleListKey>(['excludeFolders', 'whitelistFolders'])('the list of 
 		expect(list.getStored()).toEqual(['Garden', 'y*']);
 	});
 
+	it('keeps a pattern whose field is empty as a pattern', async () => {
+		const list = createRuleList(key, ['Garden', 'x*', 'Yard']);
+		await list.type(1, '');
+		expect(list.getStored()).toEqual(['Garden', '', 'Yard']);
+
+		await list.click(1, 'Move up');
+		expect(list.getShown()).toEqual(['', 'Garden', 'Yard']);
+		await list.click(0, 'Delete pattern');
+
+		expect(list.getStored()).toEqual(['Garden', 'Yard']);
+	});
+
+	it('shows the new order after a move', async () => {
+		const list = createRuleList(key, ['Garden', 'x*', 'Yard', 'y*']);
+
+		await list.click(0, 'Move down');
+		expect(list.getShown()).toEqual(['x*', 'Garden', 'Yard', 'y*']);
+		await list.click(0, 'Move down');
+		expect(list.getShown()).toEqual(['Garden', 'x*', 'Yard', 'y*']);
+		await list.click(2, 'Move up');
+		expect(list.getShown()).toEqual(['Garden', 'Yard', 'x*', 'y*']);
+		await list.click(3, 'Move up');
+		expect(list.getShown()).toEqual(['Garden', 'Yard', 'y*', 'x*']);
+	});
+
+	it('numbers the rules again after a pattern is deleted', async () => {
+		const list = createRuleList(key, ['x*', 'Garden', 'y*']);
+
+		await list.click(0, 'Delete pattern');
+
+		expect(list.getStored()).toEqual(['Garden', 'y*']);
+		expect(list.getPositions()).toEqual([0, 1]);
+	});
+
 	it('deletes a folder', async () => {
 		const list = createRuleList(key, ['Garden', 'x*', 'Yard']);
 
@@ -256,28 +290,6 @@ describe.each<RuleListKey>(['excludeFolders', 'whitelistFolders'])('the list of 
 });
 
 describe('the list of excludeFolders', () => {
-	it('shows the new order after a move', async () => {
-		const list = createRuleList('excludeFolders', ['Garden', 'x*', 'Yard', 'y*']);
-
-		await list.click(0, 'Move down');
-		expect(list.getShown()).toEqual(['x*', 'Garden', 'Yard', 'y*']);
-		await list.click(0, 'Move down');
-		expect(list.getShown()).toEqual(['Garden', 'x*', 'Yard', 'y*']);
-		await list.click(2, 'Move up');
-		expect(list.getShown()).toEqual(['Garden', 'Yard', 'x*', 'y*']);
-		await list.click(3, 'Move up');
-		expect(list.getShown()).toEqual(['Garden', 'Yard', 'y*', 'x*']);
-	});
-
-	it('numbers the rules again after a pattern is deleted', async () => {
-		const list = createRuleList('excludeFolders', ['x*', 'Garden', 'y*']);
-
-		await list.click(0, 'Delete pattern');
-
-		expect(list.getStored()).toEqual(['Garden', 'y*']);
-		expect(list.getPositions()).toEqual([0, 1]);
-	});
-
 	it('has no buttons to move a rule on a phone', () => {
 		vi.spyOn(Platform, 'isDesktop', 'get').mockReturnValue(false);
 
@@ -295,5 +307,14 @@ describe('the list of whitelistFolders', () => {
 		await list.type(1, 'x*');
 
 		expect(list.getStored()).toEqual(['x*', 'y*']);
+	});
+
+	it('takes an empty pattern more than once', async () => {
+		const list = createRuleList('whitelistFolders', ['x*', 'y*']);
+
+		await list.type(0, '');
+		await list.type(1, '');
+
+		expect(list.getStored()).toEqual(['', '']);
 	});
 });

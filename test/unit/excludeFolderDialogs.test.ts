@@ -98,6 +98,7 @@ const settle = (): Promise<void> => new Promise((resolve) => window.setTimeout(r
 
 function openRuleDialog(name: string, changes: Rule = {}): {
 	dialog: Modal;
+	plugin: FolderNotesPlugin;
 	rule: Rule;
 	getSaved(): Promise<Rule>;
 	/** Whether the file explorer shows a file as a folder note. */
@@ -115,6 +116,7 @@ function openRuleDialog(name: string, changes: Rule = {}): {
 	dialog.open();
 	return {
 		dialog,
+		plugin,
 		rule,
 		getSaved: async () => (await plugin.loadData() as Record<string, Rule[]>)[list][0],
 		isMarked: (path) => fileExplorer.getClasses(path).includes('is-folder-note'),
@@ -201,6 +203,21 @@ describe('the marks in the file explorer', () => {
 			await settle();
 			expect(isMarked(NOTE)).toBe(true);
 		});
+
+	it('follow "Hide folder note in file explorer" of a whitelisted folder', async () => {
+		const { isMarked, plugin } = openRuleDialog('a whitelisted folder');
+		plugin.settings.excludeFolders = [new ExcludedFolder('Garden', 0, undefined, plugin)];
+		refreshAllFolderStyles(true, plugin);
+		expect(isMarked(NOTE)).toBe(false);
+
+		getToggle('Hide folder note in file explorer').click();
+		await settle();
+		expect(isMarked(NOTE)).toBe(true);
+
+		getToggle('Hide folder note in file explorer').click();
+		await settle();
+		expect(isMarked(NOTE)).toBe(false);
+	});
 
 	it.each([
 		['an excluded folder', { subFolders: false }],

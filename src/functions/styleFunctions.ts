@@ -64,6 +64,7 @@ export async function updateCSSClassesForFolder(
 		return;
 	}
 
+	removeCSSClassFromFileExplorerEL(folder.path, 'show-folder-note-in-explorer', true, plugin);
 	markFolderAndNoteWithClasses(folderNote, folder, plugin);
 }
 

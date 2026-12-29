@@ -4,6 +4,7 @@ import {
 } from '../ExcludeFolders/functions/folderFunctions';
 import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
 import { addExcludePatternListItem } from '../ExcludeFolders/functions/patternFunctions';
+import { RULE_ORDER_HELP } from '../ExcludeFolders/functions/ruleFunctions';
 import { Setting } from 'obsidian';
 import type { SettingsTab } from './SettingsTab';
 import ExcludedFolderSettings from '../ExcludeFolders/modals/ExcludeFolderSettings';
@@ -33,6 +34,8 @@ export async function renderExcludeFolders(settingsTab: SettingsTab): Promise<vo
 	manageExcluded.infoEl.createEl('br');
 
 	manageExcluded.infoEl.appendText('If you want to switch to a folder path delete the pattern first.');
+	manageExcluded.infoEl.createEl('br');
+	manageExcluded.infoEl.appendText(RULE_ORDER_HELP);
 
 	manageExcluded.infoEl.style.color = settingsTab.app.vault.getConfig('accentColor') as string || '#7d5bed';
 
@@ -101,10 +104,7 @@ export async function renderExcludeFolders(settingsTab: SettingsTab): Promise<vo
 		.filter((folder) => !folder.hideInSettings)
 		.sort((a, b) => a.position - b.position)
 		.forEach((excludedFolder) => {
-			if (
-				excludedFolder.string?.trim() !== '' &&
-				excludedFolder.path?.trim() === ''
-			) {
+			if (excludedFolder.type === 'pattern') {
 				addExcludePatternListItem(settingsTab, containerEl, excludedFolder);
 			} else {
 				addExcludeFolderListItem(settingsTab, containerEl, excludedFolder);

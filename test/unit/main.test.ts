@@ -6,6 +6,7 @@ import { App, Notice, Plugin } from 'obsidian-test-mocks/obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type FolderNotesPlugin from '../../src/main';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
+import { WhitelistedFolder } from '../../src/ExcludeFolders/WhitelistFolder';
 import { refreshAllFolderStyles } from '../../src/functions/styleFunctions';
 import { FOLDER_OVERVIEW_VIEW } from '../../src/obsidian-folder-overview/src/view';
 import { FvIndexDB } from '../../src/obsidian-folder-overview/src/utils/IndexDB';
@@ -333,6 +334,33 @@ describe('a click on a folder in the file explorer', () => {
 		const { result } = await clickFolder({ settings: { enableCollapsing: true } });
 
 		expect(result).toEqual(OPENS_AND_EXPANDS);
+	});
+
+	it.each([
+		['on for the folder', { enableCollapsing: true }, {}, OPENS_AND_EXPANDS],
+		['on for the folder, with Ctrl', { enableCollapsing: true }, CTRL, OPENS],
+		['off', { enableCollapsing: false }, {}, OPENS],
+	])('of an excluded folder follows "Collapse folder when opening folder note": %s', async (
+		_, options, modifiers, expected,
+	) => {
+		const prepare = exclude('Garden', { disableFolderNote: false, ...options });
+
+		expect((await clickFolder({ modifiers, prepare })).result).toEqual(expected);
+	});
+
+	it('of a whitelisted folder follows "Don\'t collapse folder when opening folder note"', async () => {
+		const settings = { enableCollapsing: true };
+		const whitelist = (disableCollapsing: boolean): Prepare => (plugin) => {
+			exclude('Garden', {})(plugin);
+			const folder = new WhitelistedFolder('Garden', 0, undefined, plugin);
+			Object.assign(folder, { disableCollapsing, enableFolderNote: true });
+			plugin.settings.whitelistFolders = [folder];
+		};
+
+		const collapsing = await clickFolder({ prepare: whitelist(false), settings });
+		expect(collapsing.result).toEqual(OPENS_AND_EXPANDS);
+		const notCollapsing = await clickFolder({ prepare: whitelist(true), settings });
+		expect(notCollapsing.result).toEqual(OPENS);
 	});
 
 	it.each([

@@ -1,5 +1,5 @@
 import type FolderNotesPlugin from '../../main';
-import { getFolderNameFromPathString, getFolderPathFromString } from '../../functions/utils';
+import { getFolderNameFromPathString } from '../../functions/utils';
 import type { ExcludedFolder } from '../ExcludeFolder';
 import { ExcludePattern } from '../ExcludePattern';
 import { Platform, Setting } from 'obsidian';
@@ -13,6 +13,7 @@ import {
 	addExcludePatternListItem,
 } from './patternFunctions';
 import { getWhitelistedFolder } from './whitelistFolderFunctions';
+import { coversPath, sortByPosition } from './ruleFunctions';
 import type { WhitelistedFolder } from '../WhitelistFolder';
 import type { WhitelistedPattern } from '../WhitelistPattern';
 
@@ -24,6 +25,7 @@ function getAncestorFolderNames(path: string): string[] {
 	return segments.filter((segment) => segment !== '');
 }
 
+// Sorted so that the last one counts: patterns, then folders, then the detached folder
 function combineExcluded(
 	plugin: FolderNotesPlugin,
 	path: string,
@@ -37,10 +39,10 @@ function combineExcluded(
 			...getExcludedFoldersByPattern(plugin, folderName),
 			...getExcludedFoldersByAncestorPattern(plugin, getAncestorFolderNames(path)),
 		];
-	const excludedByPath = getExcludedFoldersByPath(plugin, path);
-	let combined = [...matchedPatterns, ...excludedByPath];
-	if (!includeDetached) combined = combined.filter((f) => !f.detached);
-	return combined;
+	const excludedByPath = sortByPosition(getExcludedFoldersByPath(plugin, path));
+	const combined = [...sortByPosition(matchedPatterns), ...excludedByPath];
+	const attached = combined.filter((f) => !f.detached);
+	return includeDetached ? [...attached, ...combined.filter((f) => f.detached)] : attached;
 }
 
 function aggregateFlags(
@@ -86,7 +88,9 @@ function applyWhitelistOverrides(
 	if (out.disableSync !== undefined) {
 		out.disableSync = !whitelisted.enableSync;
 	}
-	out.enableCollapsing = !whitelisted.disableCollapsing;
+	if (whitelisted.disableCollapsing) {
+		out.enableCollapsing = false;
+	}
 	if (out.excludeFromFolderOverview !== undefined) {
 		out.excludeFromFolderOverview = !whitelisted.showInFolderOverview;
 	}
@@ -103,6 +107,7 @@ export function getExcludedFolder(
 ): ExcludedFolder | ExcludePattern | undefined {
 	const combined = combineExcluded(plugin, path, includeDetached, pathOnly);
 	let excluded = aggregateFlags(combined);
+	if (excluded && plugin.settings.enableCollapsing) excluded.enableCollapsing = true;
 
 	const whitelist = getWhitelistedFolder(
 		plugin,
@@ -130,17 +135,7 @@ export function getExcludedFoldersByPath(
 	plugin: FolderNotesPlugin,
 	path: string,
 ): ExcludedFolder[] {
-	return plugin.settings.excludeFolders.filter((excludedFolder) => {
-		if (path.trim() === '' || !excludedFolder.path) { return false; }
-		if (excludedFolder.path === path) { return true; }
-		if (!excludedFolder.subFolders) { return false; }
-		const excludedFolderPath = excludedFolder.path.includes('/')
-			? excludedFolder.path
-			: `${excludedFolder.path}/`;
-		let folderPath = getFolderPathFromString(path);
-		folderPath = folderPath.includes('/') ? folderPath : `${folderPath}/`;
-		return folderPath.startsWith(excludedFolderPath);
-	});
+	return plugin.settings.excludeFolders.filter((excludedFolder) => coversPath(excludedFolder, path));
 }
 
 export function addExcludedFolder(

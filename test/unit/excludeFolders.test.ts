@@ -104,6 +104,25 @@ describe('excluded folders', () => {
 		expect(getExcludedFolder(plugin, 'Templates/Daily', true)).toBeUndefined();
 	});
 
+	it.each([
+		['Notes/Work', 'Notes/Work/May', true],
+		['Notes/Work', 'Notes/Work/May/Week 1', true],
+		['Notes/Work', 'Notes/Workshop', false],
+		['Notes/Work', 'Notes/Workshop/May', false],
+		['Notes/Work', 'Notes', false],
+		['/', 'Notes', true],
+		['/', 'Notes/Work/May', true],
+	])('%s covers %s as a subfolder, in both lists: %s', (rulePath, path, isCovered) => {
+		const plugin = createPlugin();
+		excludeFolder(plugin, rulePath, { subFolders: true });
+		expect(getExcludedFolder(plugin, path, true) !== undefined).toBe(isCovered);
+
+		plugin.settings.excludeFolders = [];
+		excludeFolder(plugin, path, { disableFolderNote: true });
+		whitelistFolder(plugin, rulePath, { enableFolderNote: true, subFolders: true });
+		expect(getExcludedFolder(plugin, path, true)?.disableFolderNote).toBe(!isCovered);
+	});
+
 	it('leaves out detached folders when asked to', () => {
 		const plugin = createPlugin();
 		excludeFolder(plugin, 'Garden', { detached: true });
@@ -147,6 +166,45 @@ describe('excluded folders', () => {
 			disableFolderNote: false, disableSync: true,
 		});
 	});
+
+	it('lets the lower one in the list win, also if it is stored first', () => {
+		const plugin = createPlugin();
+		excludeFolder(plugin, 'Garden/Shed', { disableFolderNote: true, position: 1 });
+		excludeFolder(plugin, 'Garden', { disableFolderNote: false, position: 0, subFolders: true });
+		expect(getExcludedFolder(plugin, 'Garden/Shed', true)?.disableFolderNote).toBe(true);
+
+		plugin.settings.excludeFolders[0].position = 0;
+		plugin.settings.excludeFolders[1].position = 1;
+		expect(getExcludedFolder(plugin, 'Garden/Shed', true)?.disableFolderNote).toBe(false);
+	});
+
+	it.each([
+		[0, 1, true],
+		[1, 0, false],
+	])('lets the lower pattern win, also if it covers the folder through a parent folder: %i, %i', (
+		namePosition, parentPosition, disableFolderNote,
+	) => {
+		const plugin = createPlugin();
+		excludePattern(plugin, 'Best*', { disableFolderNote: false, position: namePosition });
+		excludePattern(plugin, 'Arch*', {
+			disableFolderNote: true, includeSubfolders: true, position: parentPosition,
+		});
+
+		expect(getExcludedFolder(plugin, 'Archive/Best', true)?.disableFolderNote).toBe(disableFolderNote);
+	});
+
+	it('keeps a folder detached if its parent folder is excluded later', () => {
+		const plugin = createPlugin();
+		excludeFolder(plugin, 'Notes/Garden', { detached: true, disableFolderNote: true });
+		excludeFolder(plugin, 'Notes', { disableFolderNote: false, subFolders: true });
+
+		expect(getExcludedFolder(plugin, 'Notes/Garden', true)).toMatchObject({
+			detached: true, disableFolderNote: true,
+		});
+		expect(getExcludedFolder(plugin, 'Notes/Garden', false)).toMatchObject({
+			detached: false, disableFolderNote: false,
+		});
+	});
 });
 
 describe('whitelisted folders', () => {
@@ -183,18 +241,43 @@ describe('whitelisted folders', () => {
 		});
 	});
 
-	it('show the folder note and let the folder collapse, unless told otherwise', () => {
+	it.each([true, false])('show the folder note, unless it is hidden: %s', (hideInFileExplorer) => {
 		const plugin = createPlugin();
 		excludeFolder(plugin, 'Archive');
-		expect(getExcludedFolder(plugin, 'Archive', true)).toMatchObject({
-			enableCollapsing: false, showFolderNote: false,
-		});
+		expect(getExcludedFolder(plugin, 'Archive', true)?.showFolderNote).toBe(false);
 
-		whitelistFolder(plugin, 'Archive');
+		whitelistFolder(plugin, 'Archive', { hideInFileExplorer });
 
-		expect(getExcludedFolder(plugin, 'Archive', true)).toMatchObject({
-			enableCollapsing: true, showFolderNote: true,
-		});
+		expect(getExcludedFolder(plugin, 'Archive', true)?.showFolderNote).toBe(!hideInFileExplorer);
+	});
+
+	it.each([
+		// the general setting, the excluded folder, "Don't collapse" of the whitelisted one, the result
+		[false, false, undefined, false],
+		[false, true, undefined, true],
+		[true, false, undefined, true],
+		[false, false, false, false],
+		[false, true, false, true],
+		[true, false, false, true],
+		[false, true, true, false],
+		[true, false, true, false],
+	])('decide about collapsing: %s, %s, %s => %s', (
+		enableForAll, enableCollapsing, disableCollapsing, expected,
+	) => {
+		const plugin = createPlugin({}, { enableCollapsing: enableForAll });
+		excludeFolder(plugin, 'Archive', { enableCollapsing });
+		if (disableCollapsing !== undefined) whitelistFolder(plugin, 'Archive', { disableCollapsing });
+
+		expect(getExcludedFolder(plugin, 'Archive', true)?.enableCollapsing).toBe(expected);
+	});
+
+	it('let the lower one in the list win, also if it is stored first', () => {
+		const plugin = createPlugin();
+		excludeFolder(plugin, 'Archive', EVERYTHING_OFF);
+		whitelistFolder(plugin, 'Archive/Best', { enableFolderNote: true, position: 1 });
+		whitelistFolder(plugin, 'Archive', { position: 0, subFolders: true });
+
+		expect(getExcludedFolder(plugin, 'Archive/Best', true)?.disableFolderNote).toBe(false);
 	});
 
 	it('cover their subfolders only when these are included', () => {
@@ -209,10 +292,18 @@ describe('whitelisted folders', () => {
 		expect(getExcludedFolder(plugin, 'Archive/New/May', true)?.disableFolderNote).toBe(true);
 	});
 
+	it('cover no folder while their path is empty', () => {
+		const plugin = createPlugin();
+		excludeFolder(plugin, 'Archive', { ...EVERYTHING_OFF, disableFolderNote: false });
+		whitelistFolder(plugin, '', { subFolders: true });
+
+		expect(getExcludedFolder(plugin, 'Archive/May', true)?.disableFolderNote).toBe(false);
+	});
+
 	it('can be a pattern', () => {
 		const plugin = createPlugin();
 		excludeFolder(plugin, 'Archive', EVERYTHING_OFF);
-		whitelistPattern(plugin, 'Best*', { enableFolderNote: true, subFolders: false });
+		whitelistPattern(plugin, 'Best*', { enableFolderNote: true });
 
 		expect(getExcludedFolder(plugin, 'Archive/Best of May', true)?.disableFolderNote).toBe(false);
 		expect(getExcludedFolder(plugin, 'Archive/Rest', true)?.disableFolderNote).toBe(true);
@@ -331,5 +422,19 @@ describe('the marks in the file explorer', () => {
 
 		expect(explorer.getClasses('Garden').includes('has-folder-note')).toBe(!disableFolderNote);
 		expect(explorer.getClasses('Garden/Garden.md').includes('is-folder-note')).toBe(!disableFolderNote);
+	});
+
+	it('no longer say that the folder note is shown once it is hidden again', () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '' });
+		const explorer = createFileExplorer(plugin);
+		excludeFolder(plugin, 'Garden');
+		whitelistFolder(plugin, 'Garden', { enableFolderNote: true });
+		refreshAllFolderStyles(true, plugin);
+		expect(explorer.getParentClasses('Garden')).toContain('show-folder-note-in-explorer');
+
+		plugin.settings.whitelistFolders[0].hideInFileExplorer = true;
+		refreshAllFolderStyles(true, plugin);
+
+		expect(explorer.getParentClasses('Garden')).not.toContain('show-folder-note-in-explorer');
 	});
 });
