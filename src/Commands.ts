@@ -21,13 +21,16 @@ import {
 	openFolderNote,
 	extractFolderName,
 	detachFolderNote,
+	buildFullPath,
 } from './functions/folderNoteFunctions';
+import { withFolderNoteAutoCreateSuppressed } from './functions/folderNoteAutoCreate';
 import { ExcludedFolder } from './ExcludeFolders/ExcludeFolder';
 import { getFolderPathFromString, getFileExplorerActiveFolder } from './functions/utils';
 import {
 	deleteExcludedFolder,
 	getDetachedFolder,
 	getExcludedFolder,
+	getExcludingRule,
 } from './ExcludeFolders/functions/folderFunctions';
 import {
 	hideFolderNoteInFileExplorer,
@@ -74,23 +77,7 @@ export class Commands {
 			callback: async () => {
 				const file = this.app.workspace.getActiveFile();
 				if (!(file instanceof TFile)) return;
-				let newPath = file.parent?.path + '/' + file.basename;
-				if (file.parent?.path === '' || file.parent?.path === '/') {
-					newPath = file.basename;
-				}
-				if (this.plugin.app.vault.getAbstractFileByPath(newPath)) {
-					return new Notice('Folder already exists');
-				}
-				const automaticallyCreateFolderNote =
-					this.plugin.settings.autoCreate;
-				this.plugin.settings.autoCreate = false;
-				void this.plugin.saveSettings();
-				await this.plugin.app.vault.createFolder(newPath);
-				const folder = this.plugin.app.vault.getAbstractFileByPath(newPath);
-				if (!(folder instanceof TFolder)) return;
-				await createFolderNote(this.plugin, folder.path, true, '.' + file.extension, false, file);
-				this.plugin.settings.autoCreate = automaticallyCreateFolderNote;
-				void this.plugin.saveSettings();
+				await this.makeFolderForFile(file);
 			},
 		});
 
@@ -212,70 +199,83 @@ export class Commands {
 			name: 'Create folder note from selection',
 			editorCheckCallback: (checking: boolean, editor: Editor, view: MarkdownEditorContext) => {
 				const text = editor.getSelection().trim();
-				const { file } = view;
-				if (!(file instanceof TFile)) return false;
-				if (text && text.trim() !== '') {
-					if (checking) { return true; }
-					const blacklist = ['*', '\\', '"', '/', '<', '>', '?', '|', ':'];
-					for (const char of blacklist) {
-						if (text.includes(char)) {
-							new Notice('File name cannot contain any of the following characters: * " \\ / < > : | ?');
-							return false;
-						}
-					}
-					if (text.endsWith('.')) {
-						new Notice('File name cannot end with a dot');
-						return;
-					}
-					let folder: TAbstractFile | null;
-					const folderPath = getFolderPathFromString(file.path);
-					if (folderPath === '') {
-						folder = this.plugin.app.vault.getAbstractFileByPath(text);
-						if (folder instanceof TFolder) {
-							new Notice('Folder note already exists');
-							return false;
-						}
-						void this.plugin.app.vault.createFolder(text);
-						void createFolderNote(this.plugin, text, false);
-
-					} else {
-						const folderFullPath = folderPath + '/' + text;
-						folder = this.plugin.app.vault.getAbstractFileByPath(folderFullPath);
-						if (folder instanceof TFolder) {
-							new Notice('Folder note already exists');
-							return false;
-						}
-						if (this.plugin.settings.storageLocation === 'parentFolder') {
-							if (
-								this.app.vault.getAbstractFileByPath(
-									folderPath + '/' + text + this.plugin.settings.folderNoteType,
-								)
-							) {
-								new Notice('File already exists');
-								return false;
-							}
-						}
-						void this.plugin.app.vault.createFolder(folderPath + '/' + text);
-						void createFolderNote(this.plugin, folderPath + '/' + text, false);
-					}
-
-					const fileName = getFolderNoteName(this.plugin, text);
-					if (fileName !== text) {
-						editor.replaceSelection(`[[${fileName}]]`);
-					} else {
-						editor.replaceSelection(`[[${fileName}|${text}]]`);
-					}
-					return true;
-				}
-				return false;
+				if (!text || !(view.file instanceof TFile)) return false;
+				if (checking) return true;
+				void this.createFolderNoteFromSelection(editor, view.file);
 			},
 		});
+	}
+
+	/** Makes a folder with the name of the file next to it, and makes the file its folder note. */
+	private async makeFolderForFile(file: TFile): Promise<void> {
+		const folderPath = buildFullPath({ path: getFolderPathFromString(file.path) }, file.basename);
+		if (this.app.vault.getAbstractFileByPath(folderPath)) {
+			new Notice('Folder already exists');
+			return;
+		}
+		await this.createFolderWithNote(folderPath, true, file);
+	}
+
+	/** Creates a folder with the selected text as its name, and its folder note, and links the note. */
+	private async createFolderNoteFromSelection(editor: Editor, file: TFile): Promise<void> {
+		const folderName = editor.getSelection().trim();
+		if (/[*\\"/<>?|:]/.test(folderName)) {
+			new Notice('File name cannot contain any of the following characters: * " \\ / < > : | ?');
+			return;
+		}
+		if (/[\r\n]/.test(folderName)) {
+			new Notice('File name cannot contain a line break');
+			return;
+		}
+		if (folderName.endsWith('.')) {
+			new Notice('File name cannot end with a dot');
+			return;
+		}
+
+		const folderPath = buildFullPath({ path: getFolderPathFromString(file.path) }, folderName);
+		if (this.app.vault.getAbstractFileByPath(folderPath)) {
+			new Notice('Folder note already exists');
+			return;
+		}
+		// The folder does not exist, so this can only be a note next to it.
+		if (getFolderNote(this.plugin, folderPath)) {
+			new Notice('File already exists');
+			return;
+		}
+		if (!await this.createFolderWithNote(folderPath, false)) return;
+
+		const fileName = getFolderNoteName(this.plugin, folderName);
+		editor.replaceSelection(
+			fileName === folderName ? `[[${fileName}|${folderName}]]` : `[[${fileName}]]`,
+		);
+	}
+
+	/** Returns whether it worked. If not, a notice says why. */
+	private async createFolderWithNote(
+		folderPath: string, openFile: boolean, note?: TFile,
+	): Promise<boolean> {
+		const { plugin } = this;
+		try {
+			await withFolderNoteAutoCreateSuppressed(plugin, folderPath, async () => {
+				await plugin.app.vault.createFolder(folderPath);
+				const extension = note && `.${note.extension}`;
+				await createFolderNote(plugin, folderPath, openFile, extension, false, note);
+			});
+			return true;
+		} catch (error) {
+			console.error(error);
+			new Notice(`Could not create the folder note: ${(error as Error).message}`);
+			return false;
+		}
 	}
 
 	fileCommands(): void {
 		this.plugin.registerEvent(
 			// eslint-disable-next-line complexity -- builds the whole file menu in one handler
 			this.app.workspace.on('file-menu', (menu: Menu, file: TAbstractFile) => {
+				// The empty space in the file explorer is the root of the vault, which has no folder note.
+				if (file instanceof TFolder && file.isRoot()) return;
+
 				let folder: TAbstractFile | TFolder | null = file.parent;
 				if (file instanceof TFile) {
 					if (this.plugin.settings.storageLocation === 'insideFolder') {
@@ -309,37 +309,8 @@ export class Commands {
 						folderMenu.addItem((item) => {
 							item.setTitle('Create folder note');
 							item.setIcon('edit');
-							item.onClick(async () => {
-								if (!folder) return;
-								let newPath = folder.path + '/' + file.basename;
-								if (folder.path === '' || folder.path === '/') {
-									newPath = file.basename;
-								}
-								if (this.plugin.app.vault.getAbstractFileByPath(newPath)) {
-									return new Notice('Folder already exists');
-								}
-								const automaticallyCreateFolderNote =
-									this.plugin.settings.autoCreate;
-								this.plugin.settings.autoCreate = false;
-								void this.plugin.saveSettings();
-								await this.plugin.app.vault.createFolder(newPath);
-								const newFolder = this.plugin.app.vault
-									.getAbstractFileByPath(newPath);
-								if (!(newFolder instanceof TFolder)) return;
-								await createFolderNote(
-									this.plugin,
-									newFolder.path,
-									true,
-									'.' + file.extension,
-									false,
-									file,
-								);
-								this.plugin.settings.autoCreate = automaticallyCreateFolderNote;
-								void this.plugin.saveSettings();
-							});
+							item.onClick(() => this.makeFolderForFile(file));
 						});
-
-						if (getFolderPathFromString(file.path) === '') return;
 
 						if (!(folder instanceof TFolder)) return;
 
@@ -385,7 +356,10 @@ export class Commands {
 											(excluded.path !== file.path) || excluded.detached,
 									);
 								void this.plugin.saveSettings(true);
-								new Notice('Successfully removed folder from excluded folders');
+								const rule = getExcludingRule(this.plugin, file.path);
+								new Notice(rule
+									? `The folder is still excluded by "${rule.path || rule.string}". You can change this in the settings.`
+									: 'Successfully removed folder from excluded folders');
 							});
 						});
 
@@ -521,59 +495,9 @@ export class Commands {
 			menu.addItem((item) => {
 				item.setTitle('Create folder note')
 					.setIcon('edit')
-					.onClick(() => {
-						const { file } = view;
-						if (!(file instanceof TFile)) return;
-						const blacklist = ['*', '\\', '"', '/', '<', '>', '?', '|', ':'];
-						for (const char of blacklist) {
-							if (text.includes(char)) {
-								new Notice('File name cannot contain any of the following characters: * " \\ / < > : | ?');
-								return;
-							}
-						}
-						if (text.endsWith('.')) {
-							new Notice('File name cannot end with a dot');
-							return;
-						}
-
-						let folder: TAbstractFile | null;
-						const folderPath = getFolderPathFromString(file.path);
-						const fileName = getFolderNoteName(this.plugin, text);
-						if (folderPath === '') {
-							folder = this.plugin.app.vault.getAbstractFileByPath(text);
-							if (folder instanceof TFolder) {
-								return new Notice('Folder note already exists');
-							}
-							void this.plugin.app.vault.createFolder(text);
-							void createFolderNote(this.plugin, text, false);
-
-						} else {
-							folder = this.plugin.app.vault.getAbstractFileByPath(
-								folderPath + '/' + text,
-							);
-							if (folder instanceof TFolder) {
-								return new Notice('Folder note already exists');
-							}
-							if (this.plugin.settings.storageLocation === 'parentFolder') {
-								if (
-									this.app.vault.getAbstractFileByPath(
-										folderPath +
-										'/' +
-										fileName +
-										this.plugin.settings.folderNoteType,
-									)
-								) {
-									return new Notice('File already exists');
-								}
-							}
-							void this.plugin.app.vault.createFolder(folderPath + '/' + text);
-							void createFolderNote(this.plugin, folderPath + '/' + text, false);
-						}
-						if (fileName !== text) {
-							editor.replaceSelection(`[[${fileName}]]`);
-						} else {
-							editor.replaceSelection(`[[${fileName}|${text}]]`);
-						}
+					.onClick(async () => {
+						if (!(view.file instanceof TFile)) return;
+						await this.createFolderNoteFromSelection(editor, view.file);
 					});
 			});
 		}));

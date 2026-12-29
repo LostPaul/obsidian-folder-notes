@@ -124,6 +124,14 @@ export function getExcludedFolder(
 	return excluded as ExcludedFolder | undefined;
 }
 
+/** The rule of the settings that excludes the folder, or the one that counts if there are several. */
+export function getExcludingRule(
+	plugin: FolderNotesPlugin,
+	path: string,
+): ExcludedFolder | ExcludePattern | undefined {
+	return combineExcluded(plugin, path, false).pop();
+}
+
 export function getDetachedFolder(
 	plugin: FolderNotesPlugin,
 	path: string,

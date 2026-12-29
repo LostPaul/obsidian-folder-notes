@@ -3,7 +3,9 @@ import { App, Menu, Notice, Plugin } from 'obsidian-test-mocks/obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type FolderNotesPlugin from '../../src/main';
 import { Commands } from '../../src/Commands';
+import { handleCreate } from '../../src/events/handleCreate';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
+import { ExcludePattern } from '../../src/ExcludeFolders/ExcludePattern';
 import { detachFolderNote } from '../../src/functions/folderNoteFunctions';
 import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
@@ -28,6 +30,13 @@ function createCommandPlugin(...args: Parameters<typeof createPlugin>): FolderNo
 	App.fromOriginalType__(plugin.app).viewRegistry.registerExtensions(['canvas', 'base'], 'markdown');
 	new Commands(plugin.app, plugin).registerCommands();
 	return plugin;
+}
+
+/** Turns "Auto create" on, and reacts to new folders as the loaded plugin does. */
+function autoCreate(plugin: FolderNotesPlugin): void {
+	plugin.settings.autoCreate = true;
+	plugin.app.workspace.layoutReady = true;
+	plugin.app.vault.on('create', (file) => void handleCreate(file, plugin));
 }
 
 async function openFile(plugin: FolderNotesPlugin, path: string): Promise<void> {
@@ -279,16 +288,61 @@ describe.each([
 	});
 
 	it('does not let the new folder get a second folder note, and keeps that setting', async () => {
-		const plugin = createCommandPlugin({ 'Garden.md': '' }, { autoCreate: true });
+		const plugin = createCommandPlugin({ 'Garden.md': 'My garden' });
+		autoCreate(plugin);
 		await openFile(plugin, 'Garden.md');
-		const settings: boolean[] = [];
-		plugin.app.vault.on('create', () => settings.push(plugin.settings.autoCreate));
+		const create = vi.spyOn(plugin.app.vault, 'create');
+		const saveSettings = vi.spyOn(plugin, 'saveSettings');
 
 		await makeFolder(plugin);
 
-		expect(settings).toEqual([false]);
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		expect(create).not.toHaveBeenCalled();
+		expect(saveSettings).not.toHaveBeenCalled();
 		expect(plugin.settings.autoCreate).toBe(true);
-		await vi.waitFor(async () => expect(await plugin.loadData()).toHaveProperty('autoCreate', true));
+	});
+
+	it('says why it failed, and still creates folder notes for new folders', async () => {
+		const plugin = createCommandPlugin({ 'P/garden.md': '' });
+		autoCreate(plugin);
+		await openFile(plugin, 'P/garden.md');
+		// Windows and macOS answer this if there is a folder "P/Garden".
+		vi.spyOn(plugin.app.vault, 'createFolder').mockRejectedValueOnce(new Error('Folder already exists.'));
+		const logError = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+		await makeFolder(plugin);
+
+		expect(notices).toEqual(['Could not create the folder note: Folder already exists.']);
+		expect(logError).toHaveBeenCalledOnce();
+		await plugin.app.vault.createFolder('Yard');
+		await vi.waitFor(() => expect(getFilePaths(plugin)).toEqual(['P/garden.md', 'Yard/Yard.md']));
+	});
+
+	it('says that the folder is already being created if it is started twice', async () => {
+		const plugin = createCommandPlugin({ 'Garden.md': '' });
+		await openFile(plugin, 'Garden.md');
+		vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+		await Promise.all([makeFolder(plugin), makeFolder(plugin)]);
+
+		expect(notices).toEqual(['Could not create the folder note: The folder is already being created: Garden']);
+		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+	});
+
+	it.each([
+		['a detached note', 'P/Garden.md', true],
+		['a second file with the name of the folder', 'P/Garden.canvas', false],
+	])('refuses for %s next to its folder', async (__, path, isDetached) => {
+		const files = { 'P/Garden.md': '', 'P/Garden/Plants.md': '', [path]: '' };
+		const plugin = createCommandPlugin(files, { storageLocation: 'parentFolder' });
+		if (isDetached) detachFolderNote(plugin, plugin.app.vault.getFileByPath(path)!);
+		await openFile(plugin, path);
+
+		await makeFolder(plugin);
+
+		expect(notices).toEqual(['Folder already exists']);
+		expect(getFilePaths(plugin)).toEqual(Object.keys(files).sort());
+		expect(getFolderPaths(plugin)).toEqual(['P', 'P/Garden']);
 	});
 
 	it('refuses if the folder exists', async () => {
@@ -318,15 +372,11 @@ interface Selection {
 
 /** Opens a note that contains only this text, and selects all of it. */
 async function select(plugin: FolderNotesPlugin, path: string, text: string): Promise<Selection> {
-	// The plugin creates the note without waiting for the folder. Obsidian has the folder by then.
-	const { vault } = App.fromOriginalType__(plugin.app);
-	vi.spyOn(plugin.app.vault, 'createFolder')
-		.mockImplementation(async (folderPath) => vault.createFolderSync__(folderPath).asOriginalType2__());
 	await openFile(plugin, path);
 	const view = plugin.app.workspace.activeLeaf!.view as MarkdownView;
 	const { editor } = view;
 	editor.setValue(text);
-	editor.setSelection({ line: 0, ch: 0 }, { line: 0, ch: text.length });
+	editor.setSelection({ line: 0, ch: 0 }, editor.offsetToPos(text.length));
 	return { editor, view };
 }
 
@@ -351,6 +401,7 @@ describe.each([
 		['Projects/Note.md', '{{folder_name}}', 'Projects/Garden/Garden.md', '[[Garden|Garden]]'],
 		['Projects/Note.md', '_{{folder_name}}', 'Projects/Garden/_Garden.md', '[[_Garden]]'],
 		['Projects/Note.md', '{{folder_name}}', 'Projects/A $& B/A $& B.md', '[[A $& B|A $& B]]', ' A $& B '],
+		['Note.md', '{{folder_name}}', 'Garden/Garden.md', '[[Garden|Garden]]'],
 	])('puts it next to %s, with the name %s, and links it', async (
 		path, folderNoteName, notePath, link, text = ' Garden ',
 	) => {
@@ -359,8 +410,8 @@ describe.each([
 
 		await createFromSelection(plugin, selection);
 
-		expect(selection.editor.getValue()).toBe(link);
-		await vi.waitFor(() => expect(getFilePaths(plugin)).toEqual([notePath, path].sort()));
+		await vi.waitFor(() => expect(selection.editor.getValue()).toBe(link));
+		expect(getFilePaths(plugin)).toEqual([notePath, path].sort());
 		expect(getActivePath(plugin)).toBe(path);
 	});
 
@@ -377,22 +428,70 @@ describe.each([
 
 	it.each([
 		['the name ends with a dot', 'Garden.', 'insideFolder', 'File name cannot end with a dot'],
+		['the name has two lines', 'Garden\nShed', 'insideFolder', 'File name cannot contain a line break'],
 		['the folder exists', 'Yard', 'insideFolder', 'Folder note already exists'],
 		['the note exists', 'Plants', 'parentFolder', 'File already exists'],
+		['the note exists as another file type', 'Map', 'parentFolder', 'File already exists'],
 		['the note exists, with $& in its name', 'A $& B', 'parentFolder', 'File already exists'],
 	] as const)('refuses if %s', async (__, text, storageLocation, notice) => {
-		const files = {
-			'Projects/A $& B.md': '', 'Projects/Note.md': '', 'Projects/Plants.md': '', 'Projects/Yard/Tools.md': '',
-		};
-		const plugin = createCommandPlugin(files, { storageLocation });
-		const selection = await select(plugin, 'Projects/Note.md', text);
+		for (const folder of ['', 'Projects/']) {
+			const names = ['A $& B.md', 'Map.canvas', 'Note.md', 'Plants.md', 'Yard/Tools.md'];
+			const paths = names.map((name) => folder + name);
+			const plugin = createCommandPlugin(
+				Object.fromEntries(paths.map((path) => [path, ''])), { storageLocation },
+			);
+			const folderPaths = getFolderPaths(plugin);
+			const selection = await select(plugin, `${folder}Note.md`, text);
+
+			await createFromSelection(plugin, selection);
+
+			expect(notices.splice(0)).toEqual([notice]);
+			expect(selection.editor.getValue()).toBe(text);
+			expect(getFilePaths(plugin)).toEqual(paths);
+			expect(getFolderPaths(plugin)).toEqual(folderPaths);
+		}
+	});
+
+	it.each([
+		['refuses if the note exists', 'P/_Garden.md', ['File already exists'], ['P']],
+		['ignores a note with the name of the folder', 'P/Garden.md', [], ['P', 'P/Garden']],
+	])('%s, with a name of its own next to the folder', async (__, path, expectedNotices, folderPaths) => {
+		const plugin = createCommandPlugin(
+			{ [path]: 'Old', 'P/Note.md': '' },
+			{ folderNoteName: '_{{folder_name}}', storageLocation: 'parentFolder' },
+		);
+		const { editor, view } = await select(plugin, 'P/Note.md', 'Garden');
+
+		await createFromSelection(plugin, { editor, view });
+
+		await vi.waitFor(() => expect(getFolderPaths(plugin)).toEqual(folderPaths));
+		expect(notices).toEqual(expectedNotices);
+		await vi.waitFor(() => expect(editor.getValue()).toBe(expectedNotices.length ? 'Garden' : '[[_Garden]]'));
+		expect(await plugin.app.vault.read(plugin.app.vault.getFileByPath(path)!)).toBe('Old');
+	});
+
+	it('creates the note only once if new folders get one by themselves', async () => {
+		const plugin = createCommandPlugin({ 'Projects/Note.md': '' });
+		autoCreate(plugin);
+		const selection = await select(plugin, 'Projects/Note.md', 'Garden');
+		const create = vi.spyOn(plugin.app.vault, 'create');
 
 		await createFromSelection(plugin, selection);
 
-		expect(notices).toEqual([notice]);
-		expect(selection.editor.getValue()).toBe(text);
-		expect(getFilePaths(plugin)).toEqual(Object.keys(files));
-		expect(getFolderPaths(plugin)).toEqual(['Projects', 'Projects/Yard']);
+		await vi.waitFor(() => expect(selection.editor.getValue()).toBe('[[Garden|Garden]]'));
+		expect(create).toHaveBeenCalledOnce();
+	});
+
+	it('says why it failed, and leaves the text as it is', async () => {
+		const plugin = createCommandPlugin({ 'Projects/Note.md': '' });
+		const selection = await select(plugin, 'Projects/Note.md', 'Garden');
+		vi.spyOn(plugin.app.vault, 'createFolder').mockRejectedValue(new Error('No space left'));
+		vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+		await createFromSelection(plugin, selection);
+
+		await vi.waitFor(() => expect(notices).toEqual(['Could not create the folder note: No space left']));
+		expect(selection.editor.getValue()).toBe('Garden');
 	});
 
 	it('creates the folder of a note stored next to it', async () => {
@@ -589,6 +688,32 @@ describe('the menu of a folder', () => {
 			'Successfully excluded folder from folder notes',
 			'Successfully removed folder from excluded folders',
 		]);
+	});
+
+	it.each([
+		['its parent folder', 'P', (plugin: FolderNotesPlugin): void => void exclude(plugin, 'P', { subFolders: true })],
+		['a pattern', 'Gard*', (plugin: FolderNotesPlugin): void => {
+			plugin.settings.excludeFolders.push(new ExcludePattern('Gard*', 0, undefined, plugin));
+		}],
+	])('says that the folder is still excluded by %s', async (_, rule, addRule) => {
+		const plugin = createCommandPlugin({ 'P/Garden/Plants.md': '' });
+		addRule(plugin);
+		exclude(plugin, 'P/Garden');
+		const detached = exclude(plugin, 'P/Garden', { detached: true, hideInSettings: true });
+		const rules = [plugin.settings.excludeFolders[0], detached];
+
+		await openFileMenu(plugin, 'P/Garden').click('Remove folder from excluded folders');
+
+		expect(notices).toEqual([
+			`The folder is still excluded by "${rule}". You can change this in the settings.`,
+		]);
+		expect(plugin.settings.excludeFolders).toEqual(rules);
+	});
+
+	it.each([true, false])('is empty for the root of the vault, with a submenu: %s', (useSubmenus) => {
+		const plugin = createCommandPlugin(files, { useSubmenus });
+
+		expect(openFileMenu(plugin, '/').topTitles).toEqual([]);
 	});
 
 	it('keeps the folder note detached if the folder is no longer excluded', async () => {
