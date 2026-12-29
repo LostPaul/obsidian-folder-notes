@@ -1,30 +1,23 @@
 import { TFile, TFolder, Notice, type TAbstractFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import {
-	extractFolderName, getFolderNote, getFolderNoteFolder,
+	buildFullPath, extractFolderName, getFolderNote, getFolderNoteFolder, getFolderNoteName,
+	isFolderNoteBeingReplaced,
 } from '../functions/folderNoteFunctions';
-import {
-	getExcludedFolder, addExcludedFolder,
-	updateExcludedFolder, deleteExcludedFolder, getDetachedFolder,
-} from '../ExcludeFolders/functions/folderFunctions';
-import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
+import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
 	removeCSSClassFromFileExplorerEL, addCSSClassToFileExplorerEl,
-	markFileAsFolderNote, unmarkFileAsFolderNote,
-	unmarkFolderAsFolderNote, markFolderWithFolderNoteClasses,
-	hideFolderNoteInFileExplorer, removeActiveFolder, setActiveFolder,
-	updateCSSClassesForFolder,
+	unmarkFileAsFolderNote, hideFolderNoteInFileExplorer,
+	removeActiveFolder, setActiveFolder, updateCSSClassesForFolder,
 } from '../functions/styleFunctions';
-import {
-	getFolderPathFromString, removeExtension, getFileNameFromPathString,
-} from '../functions/utils';
+import { getFolderPathFromString, getFileNameFromPathString } from '../functions/utils';
 
 export function handleRename(
 	file: TAbstractFile,
 	oldPath: string,
 	plugin: FolderNotesPlugin,
 ): void {
-	let folder = file.parent;
+	const folder = file.parent;
 	const oldFolder = plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(oldPath));
 
 	if (folder instanceof TFolder) {
@@ -44,18 +37,17 @@ export function handleRename(
 	}
 
 	if (file instanceof TFolder) {
-		folder = file;
-		plugin.tabManager.updateTab(folder.path);
-		updateExcludedFolderPath(folder, oldPath, plugin);
+		plugin.tabManager.updateTab(file.path);
+		updateExcludedFolderPath(file, oldPath, plugin);
 		// Wait for the file explorer to process the rename.
 		window.setTimeout(() => {
 			void updateCSSClassesForFolder(file.path, plugin);
 		});
-		if (isFolderRename(folder, oldPath)) {
-			void handleFolderRename(folder, oldPath, plugin);
+		if (isFolderRename(file, oldPath)) {
+			void handleFolderRename(file, oldPath, plugin);
 			return;
 		}
-		return handleFolderMove(folder, oldPath, plugin);
+		return handleFolderMove(file, oldPath, plugin);
 
 	} else if (file instanceof TFile) {
 		if (isFileRename(file, oldPath)) {
@@ -87,256 +79,104 @@ function isFolderRename(folder: TFolder, oldPath: string): boolean {
 	return oldParent === newParent && oldName !== newName;
 }
 
-export function handleFolderMove(file: TFolder, oldPath: string, plugin: FolderNotesPlugin): void {
+export function handleFolderMove(
+	folder: TFolder, oldPath: string, plugin: FolderNotesPlugin,
+): void {
 	if (plugin.settings.storageLocation === 'insideFolder') { return; }
 	if (!plugin.settings.syncMove) { return; }
-	const folderNote = getFolderNote(plugin, oldPath, plugin.settings.storageLocation);
-	if (!(file instanceof TFolder) || !folderNote) return;
-	const newFolder = plugin.app.vault.getAbstractFileByPath(file.path);
-	if (!(newFolder instanceof TFolder)) return;
-	let newPath = folderNote.path;
+	const folderNote = getFolderNote(plugin, oldPath);
+	if (!folderNote) return;
 
-	if (newFolder.path === '/') {
-		newPath = folderNote.name;
-	} else {
-		newPath = `${newFolder.parent?.path}/${folderNote.name}`;
-	}
-
+	const newPath = buildFullPath({ path: getFolderPathFromString(folder.path) }, folderNote.name);
 	void plugin.app.fileManager.renameFile(folderNote, newPath);
 }
 
-// eslint-disable-next-line complexity -- one branch per kind of move
 export async function handleFileMove(
 	file: TFile,
 	oldPath: string,
 	plugin: FolderNotesPlugin,
 ): Promise<void> {
-	const { folderName, oldFileName, newFolder, excludedFolder, oldFolder, folderNote } = getArgs(
-		plugin, file, oldPath,
-	);
+	const oldFolder = getFolderNoteFolder(plugin, oldPath);
+	const newFolder = getFolderNoteFolder(plugin, file.path);
+	const isActiveFile = plugin.app.workspace.getActiveFile()?.path === file.path;
 
-	const isFolderNoteInNewFolder = folderName === newFolder?.name;
-	const fileMovedFromOldFolderNote = oldFolder && oldFolder.name === oldFileName
-		&& newFolder?.path !== oldFolder.path;
-
-	// this is for turning files into folder notes for folders that already have a folder note
-	// e.g. Turn into folder note for "Folder name"
-	const isFileWithExistingNote = folderName === newFolder?.name && folderNote;
-
-	if (isFileWithExistingNote) {
-		renameExistingFolderNote(
-			file, oldPath, plugin, excludedFolder, oldFolder,
-		);
-	} else if (isFolderNoteInNewFolder) {
-		if (excludedFolder?.disableFolderNote) { return; }
-		markFileAsFolderNote(file, plugin);
-		if (newFolder instanceof TFolder) {
-			markFolderWithFolderNoteClasses(newFolder, plugin);
-			if (plugin.app.workspace.getActiveFile()?.path === file.path) {
-				removeActiveFolder(plugin);
-				setActiveFolder(newFolder.path, plugin);
-			}
-		}
-		if (oldFolder instanceof TFolder) {
-			hideFolderNoteInFileExplorer(oldFolder.path, plugin);
-			unmarkFolderAsFolderNote(oldFolder, plugin);
-		}
-	} else if (fileMovedFromOldFolderNote) {
-		unmarkFileAsFolderNote(file, plugin);
-		if (oldFolder instanceof TFolder) {
+	unmarkFileAsFolderNote(file, plugin);
+	if (oldFolder) {
+		hideFolderNoteInFileExplorer(oldFolder.path, plugin);
+		if (!newFolder || isActiveFile) removeActiveFolder(plugin);
+	}
+	if (newFolder) {
+		void updateCSSClassesForFolder(newFolder.path, plugin);
+		if (isActiveFile && !getExcludedFolder(plugin, newFolder.path, true)?.disableFolderNote) {
 			removeActiveFolder(plugin);
-			hideFolderNoteInFileExplorer(oldFolder.path, plugin);
-			unmarkFolderAsFolderNote(oldFolder, plugin);
+			setActiveFolder(newFolder.path, plugin);
 		}
 	}
 }
-
-
-
-function getArgs(plugin: FolderNotesPlugin, file: TFile, oldPath: string): {
-	folderName: string;
-	oldFileName: string;
-	newFolder: TAbstractFile | null;
-	excludedFolder: ExcludedFolder | undefined;
-	oldFolder: TAbstractFile | null;
-	folderNote: TFile | null | undefined;
-} {
-	const folderName = extractFolderName(plugin.settings.folderNoteName, file.basename)
-		|| file.basename;
-	const oldFileName = removeExtension(getFileNameFromPathString(oldPath));
-	const newFolder = getFolderNoteFolder(plugin, file, file.basename);
-	let excludedFolder = getExcludedFolder(plugin, newFolder?.path || '', true);
-	const oldFolder = getFolderNoteFolder(plugin, oldPath, oldFileName);
-	const folderNote = getFolderNote(plugin, oldPath, plugin.settings.storageLocation, file);
-
-	return {
-		folderName,
-		oldFileName,
-		newFolder,
-		excludedFolder,
-		oldFolder,
-		folderNote,
-	};
-}
-
-function renameExistingFolderNote(
-	file: TFile, oldPath: string, plugin: FolderNotesPlugin,
-	excludedFolder: ExcludedFolder | undefined,
-	oldFolder: TAbstractFile | null,
-): void {
-	let excludedFolderExisted = true;
-	let disabledSync = false;
-
-	if (!excludedFolder) {
-		excludedFolderExisted = false;
-		excludedFolder = new ExcludedFolder(
-			oldFolder?.path || '',
-			plugin.settings.excludeFolders.length,
-			undefined,
-			plugin,
-		);
-		addExcludedFolder(plugin, excludedFolder);
-	} else if (!excludedFolder.disableSync) {
-		disabledSync = false;
-		excludedFolder.disableSync = true;
-		updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-	}
-	void plugin.app.fileManager.renameFile(file, oldPath).then(() => {
-		if (!excludedFolder) { return; }
-		if (!excludedFolderExisted) {
-			void deleteExcludedFolder(plugin, excludedFolder);
-		} else if (!disabledSync) {
-			excludedFolder.disableSync = false;
-			updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-		}
-	});
-}
-
-
 
 export async function handleFolderRename(
-	file: TFolder, oldPath: string, plugin: FolderNotesPlugin,
+	folder: TFolder, oldPath: string, plugin: FolderNotesPlugin,
 ): Promise<void> {
-	const fileName = plugin.settings.folderNoteName.replace('{{folder_name}}', file.name);
-	const oldFileName = plugin.settings.folderNoteName
-		.replace('{{folder_name}}', getFileNameFromPathString(oldPath));
+	const fileName = getFolderNoteName(plugin, folder.name);
+	const oldFileName = getFolderNoteName(plugin, getFileNameFromPathString(oldPath));
 
 	if (fileName === oldFileName) { return; }
 
 	const folderNote = getFolderNote(plugin, oldPath);
-	if (!(folderNote instanceof TFile)) return;
+	if (!folderNote) return;
 
-
-	const excludedFolder = getExcludedFolder(plugin, file.path, true);
-	if (excludedFolder?.disableSync && !folderNote) {
-		return removeCSSClassFromFileExplorerEL(file.path, 'has-folder-note', false, plugin);
+	if (!isNameSyncEnabled(plugin, folder)) {
+		unmarkFileAsFolderNote(folderNote, plugin);
+		return;
 	}
 
-	if (!plugin.settings.syncFolderName) { return; }
-
-	let newPath = '';
+	let parentPath = folder.path;
 	if (plugin.settings.storageLocation === 'parentFolder') {
-		const parentFolderPath = getFolderPathFromString(file.path);
-		const oldParentFolderPath = getFolderPathFromString(oldPath);
-		if (parentFolderPath !== oldParentFolderPath) {
-			if (!plugin.settings.syncMove) { return; }
-			newPath = `${parentFolderPath}/${fileName}.${folderNote.extension}`;
-		} else if (parentFolderPath.trim() === '') {
-			folderNote.path = `${folderNote.name}`;
-			newPath = `${fileName}.${folderNote.extension}`;
-		} else {
-			folderNote.path = `${parentFolderPath}/${folderNote.name}`;
-			newPath = `${parentFolderPath}/${fileName}.${folderNote.extension}`;
-		}
+		parentPath = getFolderPathFromString(folder.path);
 	} else {
-		folderNote.path = `${file.path}/${folderNote.name}`;
-		newPath = `${file.path}/${fileName}.${folderNote.extension}`;
+		// Obsidian has not updated the path of the note yet.
+		folderNote.path = `${folder.path}/${folderNote.name}`;
 	}
+	const newPath = buildFullPath({ path: parentPath }, `${fileName}.${folderNote.extension}`);
 	void plugin.app.fileManager.renameFile(folderNote, newPath);
 }
 
-// eslint-disable-next-line complexity -- one branch per kind of rename
 export async function handleFileRename(
 	file: TFile,
 	oldPath: string,
 	plugin: FolderNotesPlugin,
 ): Promise<void> {
-	const oldFileName = removeExtension(getFileNameFromPathString(oldPath));
-	const newFileName = file.basename;
-	if (oldFileName === newFileName) { return; }
+	const oldFolder = getFolderNoteFolder(plugin, oldPath);
+	const newFolder = getFolderNoteFolder(plugin, file.path);
 
-	const oldFolder = getFolderNoteFolder(plugin, oldPath, oldFileName);
-	const folderName = extractFolderName(plugin.settings.folderNoteName, file.basename)
-		|| file.basename;
-	const oldFolderName = extractFolderName(plugin.settings.folderNoteName, oldFileName)
-		|| oldFileName;
-	const newFolder = getFolderNoteFolder(plugin, file, file.basename);
-	const excludedFolder = getExcludedFolder(plugin, newFolder?.path || '', true);
-	const detachedExcludedFolder = getDetachedFolder(plugin, newFolder?.path || '');
-	const folderNote = getFolderNote(plugin, oldPath, plugin.settings.storageLocation, file);
-
-	// Handle folder note creation
-	if (shouldCreateFolderNote(excludedFolder, folderName, newFolder, detachedExcludedFolder)) {
-		if (newFolder) {
-			handleFolderNoteCreation(file, newFolder, plugin);
-		}
+	unmarkFileAsFolderNote(file, plugin);
+	if (oldFolder) void updateCSSClassesForFolder(oldFolder.path, plugin);
+	if (newFolder) {
+		void updateCSSClassesForFolder(newFolder.path, plugin);
 		return;
 	}
 
-	// Handle folder note removal
-	if (shouldRemoveFolderNoteClasses(excludedFolder, folderName, newFolder)) {
-		handleFolderNoteRemoval(file, newFolder, excludedFolder, plugin);
+	if (oldFolder && !isFolderNoteBeingReplaced(file) && isNameSyncEnabled(plugin, oldFolder)) {
+		return renameFolderOnFileRename(file, oldPath, oldFolder, plugin);
 	}
+}
 
-	// Early return if sync is disabled
-	if (excludedFolder?.disableSync || !plugin.settings.syncFolderName) {
-		return;
-	}
-
-	// Handle same folder rename
-	if (folderName === newFolder?.name && newFolder) {
-		handleSameFolderRename(file, newFolder, oldFolder, plugin);
-		return;
-	}
-
-	// Handle folder rename on file rename
-	if (shouldRenameFolderOnFileRename(oldFolderName, oldFolder, newFolder, folderNote)) {
-		return renameFolderOnFileRename(file, oldPath, oldFolder!, plugin);
-	}
+function isNameSyncEnabled(plugin: FolderNotesPlugin, folder: TFolder): boolean {
+	return plugin.settings.syncFolderName
+		&& !getExcludedFolder(plugin, folder.path, true)?.disableSync;
 }
 
 async function renameFolderOnFileRename(
 	file: TFile,
 	oldPath: string,
-	oldFolder: TAbstractFile,
+	oldFolder: TFolder,
 	plugin: FolderNotesPlugin,
 ): Promise<void> {
 	const newFolderName = extractFolderName(plugin.settings.folderNoteName, file.basename);
-	if (!newFolderName) {
-		removeCSSClassFromFileExplorerEL(oldFolder.path, 'has-folder-note', false, plugin);
-		removeCSSClassFromFileExplorerEL(file.path, 'is-folder-note', false, plugin);
-		return;
-	} else if (newFolderName === oldFolder.name) {
-		void addCSSClassToFileExplorerEl(oldFolder.path, 'has-folder-note', false, plugin);
-		void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
-		return;
-	}
+	if (!newFolderName) return;
 
-	let newFolderPath = '';
-	if (plugin.settings.storageLocation === 'insideFolder') {
-		if (oldFolder.parent?.path === '/') {
-			newFolderPath = `${newFolderName}`;
-		} else {
-			newFolderPath = oldFolder.parent?.path + '/' + newFolderName;
-		}
-	} else {
-		const parentFolderPath = getFolderPathFromString(file.path);
-		if (parentFolderPath.trim() === '' || parentFolderPath.trim() === '/') {
-			newFolderPath = `${newFolderName}`;
-		} else {
-			newFolderPath = `${parentFolderPath}/${newFolderName}`;
-		}
-	}
+	const parentPath = getFolderPathFromString(oldFolder.path);
+	const newFolderPath = buildFullPath({ path: parentPath }, newFolderName);
 
 	if (plugin.app.vault.getAbstractFileByPath(newFolderPath)) {
 		await plugin.app.fileManager.renameFile(file, oldPath);
@@ -367,73 +207,4 @@ function updateExcludedFolderPath(
 	});
 
 	if (pathsChanged) void plugin.saveSettings(false);
-}
-
-
-function shouldCreateFolderNote(
-	excludedFolder: ExcludedFolder | undefined,
-	folderName: string,
-	newFolder: TAbstractFile | null,
-	detachedExcludedFolder: ExcludedFolder | undefined,
-): boolean {
-	return !excludedFolder?.disableFolderNote
-		&& folderName === (newFolder)?.name
-		&& !detachedExcludedFolder;
-}
-
-function shouldRemoveFolderNoteClasses(
-	excludedFolder: ExcludedFolder | undefined,
-	folderName: string,
-	newFolder: TAbstractFile | null,
-): boolean {
-	return excludedFolder?.disableFolderNote || (folderName !== (newFolder)?.name);
-}
-
-function handleFolderNoteCreation(
-	file: TFile,
-	newFolder: TAbstractFile,
-	plugin: FolderNotesPlugin,
-): void {
-	void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
-	void addCSSClassToFileExplorerEl(newFolder.path, 'has-folder-note', false, plugin);
-}
-
-function handleFolderNoteRemoval(
-	file: TFile,
-	newFolder: TAbstractFile | null,
-	excludedFolder: ExcludedFolder | undefined,
-	plugin: FolderNotesPlugin,
-): void {
-	removeCSSClassFromFileExplorerEL(file.path, 'is-folder-note', false, plugin);
-	if (!newFolder) return;
-	if (excludedFolder?.disableFolderNote || !getFolderNote(plugin, newFolder.path)) {
-		removeCSSClassFromFileExplorerEL(newFolder.path, 'has-folder-note', false, plugin);
-	}
-}
-
-function handleSameFolderRename(
-	file: TFile,
-	newFolder: TAbstractFile,
-	oldFolder: TAbstractFile | null,
-	plugin: FolderNotesPlugin,
-): void {
-	void addCSSClassToFileExplorerEl(file.path, 'is-folder-note', false, plugin);
-	removeCSSClassFromFileExplorerEL(oldFolder?.path, 'has-folder-note', false, plugin);
-	void addCSSClassToFileExplorerEl(newFolder.path, 'has-folder-note', false, plugin);
-}
-
-function shouldRenameFolderOnFileRename(
-	oldFolderName: string,
-	oldFolder: TAbstractFile | null,
-	newFolder: TAbstractFile | null,
-	folderNote: TFile | null | undefined,
-): boolean {
-	if (!oldFolder) return false;
-
-	const oldFolderAsFolder = oldFolder;
-	const newFolderAsFolder = newFolder;
-
-	return (oldFolderName === oldFolderAsFolder.name
-		&& newFolderAsFolder?.path === oldFolderAsFolder.path)
-		|| (folderNote !== null && oldFolderName === oldFolderAsFolder.name);
 }

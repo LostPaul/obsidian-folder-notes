@@ -17,14 +17,14 @@ export default class DeleteConfirmationModal extends Modal {
 		const modalContent = contentEl.createDiv({ cls: 'fn-modal-content' });
 		modalTitle.createEl('h2', { text: 'Delete folder note' });
 		modalContent.createEl('p', { text: `Are you sure you want to delete the folder note '${this.file.name}' ?` });
-		switch (plugin.settings.deleteFilesAction) {
-			case 'trash':
+		switch (plugin.app.vault.getConfig('trashOption')) {
+			case 'system':
 				modalContent.createEl('p', { text: 'It will be moved to your system trash.' });
 				break;
-			case 'obsidianTrash':
+			case 'local':
 				modalContent.createEl('p', { text: 'It will be moved to your Obsidian trash, which is located in the ".trash" hidden folder in your vault.' });
 				break;
-			case 'delete':
+			case 'none':
 				modalContent.createEl('p', {
 					text: 'It will be permanently deleted.',
 					cls: 'fn-warning-text',

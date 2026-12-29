@@ -226,10 +226,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.addOption('parentFolder', 'In the parent folder')
 				.setValue(settingsTab.plugin.settings.storageLocation)
 				.onChange(async (value: string) => {
-					if (value !== 'insideFolder' && value !== 'parentFolder' && value !== 'vaultFolder') {
-						return;
-					}
-					settingsTab.plugin.settings.storageLocation = value;
+					settingsTab.plugin.settings.storageLocation = value as 'insideFolder' | 'parentFolder';
 					await settingsTab.plugin.saveSettings();
 					settingsTab.refresh();
 					refreshAllFolderStyles(undefined, settingsTab.plugin);
@@ -339,7 +336,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 
 	new Setting(containerEl)
 		.setName('Confirm folder note deletion')
-		.setDesc('Ask for confirmation before deleting a folder note')
+		.setDesc('Ask for confirmation before deleting a folder note. Where it goes is up to Obsidian\'s own setting "Deleted files", under "Files and links".')
 		.addToggle((toggle) =>
 			toggle
 				.setValue(settingsTab.plugin.settings.showDeleteConfirmation)
@@ -349,22 +346,6 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					settingsTab.refresh();
 				}),
 		);
-
-	new Setting(containerEl)
-		.setName('Deleted folder notes')
-		.setDesc('What happens to the folder note after you delete it')
-		.addDropdown((dropdown) => {
-			dropdown.addOption('trash', 'Move to system trash');
-			dropdown.addOption('obsidianTrash', 'Move to Obsidian trash (.trash folder)');
-			dropdown.addOption('delete', 'Delete permanently');
-			dropdown.setValue(settingsTab.plugin.settings.deleteFilesAction);
-			dropdown.onChange(async (value) => {
-				const v = value as 'trash' | 'delete' | 'obsidianTrash';
-				settingsTab.plugin.settings.deleteFilesAction = v;
-				await settingsTab.plugin.saveSettings();
-				settingsTab.refresh();
-			});
-		});
 
 	if (Platform.isDesktop) {
 		const setting3 = new Setting(containerEl);

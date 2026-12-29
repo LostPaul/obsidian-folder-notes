@@ -5,6 +5,43 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.32
+### Check these after updating
+- Removed the setting "Deleted folder notes". Deleted folder notes now go where Obsidian's own setting "Deleted files" (under "Files and links") says, like any other file. Check that setting if yours differed: if Obsidian is set to delete files permanently, folder notes are now deleted permanently too (#375)
+- A whitelisted pattern now applies only to the folders it matches. Before, its options applied to every excluded folder, so other excluded folders may behave differently now
+- Excluding or whitelisting `/` with its subfolders now covers every folder, not only the top-level ones
+
+### Creating, renaming and deleting
+- Fixed "Delete folder notes when deleting the folder", which did nothing: the folder note is now deleted with its folder
+- Fixed the "Create ... folder note for this folder" commands and "Turn into folder note", which could give the old folder note the wrong file type, such as a canvas with Markdown text inside
+- Fixed "Turn into folder note" for excluded folders, where it could rename the folder instead, and for detached folder notes, which it renamed instead of attaching them again
+- Fixed renaming a folder note at the top level of the vault, stored next to its folder: the folder is now renamed too
+- Fixed a moved note that jumped back to its old folder
+- Fixed folder names with `$&` in them, and folder names that repeat a part of the folder note name
+- Fixed folders that looked like they have a folder note, or didn't, after a note was renamed, moved or deleted
+
+### Excluded folders
+- "Disable folder name sync" now also works when an excluded folder is renamed
+- Excluding `Notes/Work` with its subfolders no longer covers folders inside `Notes/Workshop`
+- The collapsing options of excluded and whitelisted folders now work, and so does "Hide folder note in file explorer" of a whitelisted folder
+- If several entries cover the same folder, the lowest one in the list counts, and a folder counts more than a pattern. The settings now say so
+- Fixed moving, emptying and deleting entries in the lists
+
+### Path, tabs and titles
+- Fixed Obsidian freezing on a click on a folder in the path above a note, after its folder note was deleted
+- Fixed "Hide folder note name in the path" also hiding the title of ordinary notes
+- Fixed tabs of ordinary notes showing the folder's name, and "Display folder name in tab title" not turning off at once in Obsidian 1.13 and later
+- "Focus existing tab instead of creating a new one" now also finds canvas, base and PDF folder notes, and tabs restored at startup
+- Folder names from the Front Matter Title plugin are now applied at startup on Obsidian below 1.6.6 too
+
+## 1.8.31
+- Fixed the underline of folders with a folder note, which was missing on iOS and iPadOS below 26.2 since 1.8.29 (#383, thanks @BalderSKY)
+- Fixed the two deprecated API warnings Obsidian's automated plugin review reported for 1.8.29
+
+## 1.8.30
+- Folder names from the Front Matter Title plugin are now applied reliably on startup, and restored when another plugin or a file explorer refresh resets them (#168, #365, thanks @Moyf)
+- Fixed two of the remaining warnings Obsidian's automated plugin review reported for 1.8.29
+
 ## 1.8.29
 - Fixed the remaining issues Obsidian's automated plugin review reported for 1.8.28
 - New public API for other plugins: `plugin.api` with `getEnabledFolderNote` and `convertNoteToFolderNote` (#334, thanks @Moyf)

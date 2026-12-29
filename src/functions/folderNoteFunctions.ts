@@ -6,7 +6,6 @@ import {
 	TFile,
 	Keymap,
 	type TAbstractFile,
-	type MarkdownView,
 	type WorkspaceLeaf,
 } from 'obsidian';
 import DeleteConfirmationModal from '../modals/DeleteConfirmation';
@@ -14,8 +13,6 @@ import {
 	addExcludedFolder,
 	deleteExcludedFolder,
 	getDetachedFolder,
-	getExcludedFolder,
-	updateExcludedFolder,
 } from '../ExcludeFolders/functions/folderFunctions';
 import { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
 import { getDefaultTemplate, openExcalidrawView } from './excalidraw';
@@ -28,11 +25,18 @@ import {
 	updateCSSClassesForFolderNote,
 } from './styleFunctions';
 import {
+	getFileNameFromPathString,
 	getFolderNameFromPathString,
 	getFolderPathFromString,
 	removeExtension,
 } from './utils';
 
+const replacedFolderNotes = new WeakSet<TFile>();
+
+/** Whether the file is being renamed to make room for a new folder note, so its folder keeps its name. */
+export function isFolderNoteBeingReplaced(file: TFile): boolean {
+	return replacedFolderNotes.has(file);
+}
 
 // eslint-disable-next-line complexity -- covers every file type and storage location
 export async function createFolderNote(
@@ -43,14 +47,10 @@ export async function createFolderNote(
 	displayModal?: boolean,
 	preexistingNote?: TFile,
 ): Promise<void> {
-	let {
-		leaf,
-		fileName,
-		folderNote,
-		folderNoteType,
-		detachedFolder,
-		path,
-	} = getArgs(plugin, folderPath, extension, preexistingNote);
+	const leaf = plugin.app.workspace.getLeaf(false);
+	const detachedFolder = getDetachedFolder(plugin, folderPath);
+	let folderNote = preexistingNote ?? getFolderNote(plugin, folderPath);
+	let folderNoteType = extension ?? plugin.settings.folderNoteType;
 
 	if (folderNoteType === '.excalidraw') {
 		folderNoteType = '.md';
@@ -67,39 +67,36 @@ export async function createFolderNote(
 		).open();
 	}
 
-	if (plugin.settings.storageLocation === 'parentFolder') {
-		const parentFolderPath = getFolderPathFromString(folderPath);
-		path = buildFullPath({ path: parentFolderPath }, fileName + folderNoteType);
-	} else if (plugin.settings.storageLocation === 'vaultFolder') {
-		path = `${fileName}${folderNoteType}`;
-	} else {
-		path = `${folderPath}/${fileName}${folderNoteType}`;
-	}
-
-	if (detachedFolder && folderNote?.extension !== extension && folderNote) {
-		await handleTurnNoteIntoFolderNote(plugin, folderNote, detachedFolder, folderPath, fileName);
-	}
-
 	if (!extension) {
 		extension = folderNoteType;
 	}
 
+	if (detachedFolder) {
+		await deleteExcludedFolder(plugin, detachedFolder);
+		if (
+			folderNote && !preexistingNote &&
+			![folderNoteType, extension].includes(`.${folderNote.extension}`)
+		) {
+			await moveDetachedNoteAway(plugin, folderNote);
+			folderNote = null;
+		}
+	}
+
 	if (!folderNote) {
-		folderNote = await handleCreateFolderNote(
-			plugin, folderNoteType, openFile, leaf, folderNote, path, extension,
-		);
-	} else {
+		const path = getFolderNotePath(plugin, folderPath, folderNoteType);
+		folderNote = await handleCreateFolderNote(plugin, folderNoteType, path, extension);
+	} else if (preexistingNote) {
+		const path = getFolderNotePath(plugin, folderPath, folderNoteType);
 		if (folderNote.path !== path) await plugin.app.fileManager.renameFile(folderNote, path);
+	} else {
+		// The folder has a folder note, which keeps its file type.
+		extension = `.${folderNote.extension}`;
 	}
 
 	if (openFile) {
-		if (plugin.app.workspace.getActiveFile()?.path === path) {
+		if (plugin.app.workspace.getActiveFile()?.path === folderNote.path) {
 			removeActiveFolder(plugin);
-
-			const folder = getFolder(plugin, folderNote);
-			if (!folder) { return; }
-
-			setActiveFolder(folder.path, plugin);
+			setActiveFolder(folderPath, plugin);
 		}
 		await leaf.openFile(folderNote);
 		if (plugin.settings.folderNoteType === '.excalidraw' || extension === '.excalidraw') {
@@ -108,63 +105,33 @@ export async function createFolderNote(
 	}
 
 	const matchingExtension =
-		extension?.split('.').pop() ===
+		extension.split('.').pop() ===
 		plugin.settings.templatePath.split('.').pop();
-	if (folderNote && matchingExtension && plugin.settings.folderNoteType !== '.excalidraw') {
+	if (matchingExtension && plugin.settings.folderNoteType !== '.excalidraw') {
 		void applyTemplate(plugin, folderNote, leaf, plugin.settings.templatePath);
 	}
 
-	const folder = plugin.app.vault.getAbstractFileByPath(folderPath);
-	if (!(folder instanceof TFolder)) return;
-	void addCSSClassToFileExplorerEl(path, 'is-folder-note', false, plugin, true);
-	void addCSSClassToFileExplorerEl(folder.path, 'has-folder-note', false, plugin);
+	void addCSSClassToFileExplorerEl(folderNote.path, 'is-folder-note', false, plugin, true);
+	void addCSSClassToFileExplorerEl(folderPath, 'has-folder-note', false, plugin);
 }
 
-function getArgs(
-	plugin: FolderNotesPlugin,
-	folderPath: string,
-	extension?: string,
-	preexistingNote?: TFile,
-): {
-	leaf: WorkspaceLeaf;
-	fileName: string;
-	folderNote: TFile | null | undefined;
-	folderNoteType: string;
-	detachedFolder: ExcludedFolder | undefined;
-	path: string;
-} {
-	const leaf = plugin.app.workspace.getLeaf(false);
-	const folderName = getFolderNameFromPathString(folderPath);
-	const fileName = plugin.settings.folderNoteName.replace('{{folder_name}}', folderName);
-	let folderNote = getFolderNote(plugin, folderPath);
-	if (preexistingNote) {
-		folderNote = preexistingNote;
-	}
-	let folderNoteType = extension ?? plugin.settings.folderNoteType;
-	const detachedFolder = getDetachedFolder(plugin, folderPath);
-	let path = '';
-
-	return {
-		leaf,
-		fileName,
-		folderNote,
-		folderNoteType,
-		detachedFolder,
-		path,
-	};
+/** The path that a new folder note of the folder gets. */
+function getFolderNotePath(plugin: FolderNotesPlugin, folderPath: string, type: string): string {
+	const fileName = getFolderNoteName(plugin, getFolderNameFromPathString(folderPath));
+	const path = plugin.settings.storageLocation === 'parentFolder'
+		? getFolderPathFromString(folderPath)
+		: folderPath;
+	return buildFullPath({ path }, fileName + type);
 }
 
 async function handleCreateFolderNote(
 	plugin: FolderNotesPlugin,
 	folderNoteType: string,
-	openFile: boolean,
-	leaf: WorkspaceLeaf,
-	folderNote: TFile | null | undefined,
 	path: string,
-	extension?: string,
+	extension: string,
 ): Promise<TFile> {
 	let content = '';
-	if (extension !== '.md' && extension) {
+	if (extension !== '.md') {
 		if (
 			plugin.settings.templatePath &&
 			folderNoteType.split('.').pop() ===
@@ -174,24 +141,18 @@ async function handleCreateFolderNote(
 				plugin.settings.templatePath,
 			);
 			if (templateFile instanceof TFile) {
-				if (['md', 'canvas', 'txt'].includes(templateFile.extension)) {
-					content = await plugin.app.vault.read(templateFile);
-					if (
-						extension === '.excalidraw' &&
-						!content.includes(
-							'==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this activeDocument. ⚠==',
-						)
-					) {
-						content = await getDefaultTemplate(plugin.app);
-					}
-				} else {
-					void plugin.app.vault.readBinary(templateFile).then(async (data) => {
-						folderNote = await plugin.app.vault.createBinary(path, data);
-						if (openFile) {
-							await leaf.openFile(folderNote);
-						}
-						return folderNote;
-					});
+				if (!['md', 'canvas', 'txt'].includes(templateFile.extension)) {
+					const data = await plugin.app.vault.readBinary(templateFile);
+					return plugin.app.vault.createBinary(path, data);
+				}
+				content = await plugin.app.vault.read(templateFile);
+				if (
+					extension === '.excalidraw' &&
+					!content.includes(
+						'==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this activeDocument. ⚠==',
+					)
+				) {
+					content = await getDefaultTemplate(plugin.app);
 				}
 			}
 		} else if (
@@ -204,63 +165,51 @@ async function handleCreateFolderNote(
 		}
 	}
 
-	folderNote = await plugin.app.vault.create(path, content);
-	return folderNote;
+	return plugin.app.vault.create(path, content);
 }
 
-async function handleTurnNoteIntoFolderNote(
+/** Frees the name of the folder note, which a detached note of another file type still has. */
+async function moveDetachedNoteAway(
 	plugin: FolderNotesPlugin,
-	folderNote: TFile,
-	detachedFolder: ExcludedFolder,
-	folderPath: string,
-	fileName: string,
+	detachedNote: TFile,
 ): Promise<void> {
-	void deleteExcludedFolder(plugin, detachedFolder);
-	removeCSSClassFromFileExplorerEL(folderNote?.path, 'is-folder-note', false, plugin);
-	const folder = plugin.app.vault.getAbstractFileByPath(folderPath);
-	if (!(folder instanceof TFolder)) return;
-	if (!folderNote || folderNote.basename !== fileName) return;
+	const baseName = removeExtension(detachedNote.path);
 	let count = 1;
-	const baseName = removeExtension(folderNote.path);
-	const ext = folderNote.path.split('.').pop();
-	let newName = `${baseName} (${count}).${ext}`;
-	const MAX_FOLDER_NOTE_RENAME_ATTEMPTS = 100;
-
-	while (
-		count < MAX_FOLDER_NOTE_RENAME_ATTEMPTS &&
-		plugin.app.vault.getAbstractFileByPath(newName)
-	) {
+	let newPath: string;
+	do {
+		newPath = `${baseName} (${count}).${detachedNote.extension}`;
 		count++;
-		newName = `${baseName} (${count}).${ext}`;
-	}
-	const [
-		excludedFolder,
-		excludedFolderExisted,
-		disabledSync,
-	] = await tempDisableSync(plugin, folder);
+	} while (plugin.app.vault.getAbstractFileByPath(newPath));
 
-	await plugin.app.fileManager.renameFile(folderNote, newName).then(() => {
-		if (!excludedFolder) return;
-		if (!excludedFolderExisted) {
-			void deleteExcludedFolder(plugin, excludedFolder);
-		} else if (!disabledSync) {
-			excludedFolder.disableSync = false;
-			updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-		}
-	});
+	await renameOldFolderNote(plugin, detachedNote, newPath);
+}
+
+/** Renames a note that stops being the folder note, without renaming its folder too. */
+async function renameOldFolderNote(
+	plugin: FolderNotesPlugin,
+	oldFolderNote: TFile,
+	newPath: string,
+): Promise<void> {
+	replacedFolderNotes.add(oldFolderNote);
+	removeCSSClassFromFileExplorerEL(oldFolderNote.path, 'is-folder-note', false, plugin);
+	try {
+		await plugin.app.fileManager.renameFile(oldFolderNote, newPath);
+	} finally {
+		replacedFolderNotes.delete(oldFolderNote);
+	}
 }
 
 export async function turnIntoFolderNote(
 	plugin: FolderNotesPlugin,
 	file: TFile,
 	folder: TFolder,
-	folderNote?: TFile | null | TAbstractFile,
+	folderNote?: TFile | null,
 	skipConfirmation?: boolean,
 ): Promise<void> {
-	const { extension } = file;
 	const detachedExcludedFolder = getDetachedFolder(plugin, folder.path);
 
-	if (folderNote) {
+	// A detached note can be turned into the folder note again. Then there is nothing to replace.
+	if (folderNote && folderNote !== file) {
 		if (
 			plugin.settings.showRenameConfirmation &&
 			!skipConfirmation &&
@@ -268,48 +217,20 @@ export async function turnIntoFolderNote(
 		) {
 			return new ExistingFolderNoteModal(plugin.app, plugin, file, folder, folderNote).open();
 		}
-		removeCSSClassFromFileExplorerEL(folderNote.path, 'is-folder-note', false, plugin);
-
-		const [
-			excludedFolder,
-			excludedFolderExisted,
-			disabledSync,
-		] = await tempDisableSync(plugin, folder);
 
 		const CTIME_SLICE_START = 10;
 		const RANDOM_SUFFIX_MAX = 1000;
 		const randomSuffix = Math.floor(Math.random() * RANDOM_SUFFIX_MAX);
 		const ctimeSuffix = file.stat.ctime.toString().slice(CTIME_SLICE_START);
-		const newPath = `${folder.path}/${folder.name} (${ctimeSuffix}${randomSuffix}).${extension}`;
-
-		void plugin.app.fileManager.renameFile(folderNote, newPath).then(() => {
-			if (!excludedFolder) return;
-			if (!excludedFolderExisted) {
-				void deleteExcludedFolder(plugin, excludedFolder);
-			} else if (!disabledSync) {
-				excludedFolder.disableSync = false;
-				updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-			}
-		});
-	}
-	const folderName = folder.name;
-	const fileName = plugin.settings.folderNoteName.replace('{{folder_name}}', folderName);
-
-	let path = `${folder.path}/${fileName}.${extension}`;
-	if (plugin.settings.storageLocation === 'parentFolder') {
-		const parentFolderPath = folder.parent?.path;
-		if (!parentFolderPath) return;
-		if (parentFolderPath.trim() === '') {
-			path = `${fileName}.${extension}`;
-		} else {
-			path = `${parentFolderPath}/${fileName}.${extension}`;
-		}
+		const newPath = `${folder.path}/${folder.name} (${ctimeSuffix}${randomSuffix}).${folderNote.extension}`;
+		await renameOldFolderNote(plugin, folderNote, newPath);
 	}
 
 	if (detachedExcludedFolder) {
-		void deleteExcludedFolder(plugin, detachedExcludedFolder);
+		await deleteExcludedFolder(plugin, detachedExcludedFolder);
 	}
 
+	const path = getFolderNotePath(plugin, folder.path, `.${file.extension}`);
 	if (file.path !== path) {
 		await plugin.app.fileManager.renameFile(file, path);
 	}
@@ -318,39 +239,6 @@ export async function turnIntoFolderNote(
 
 	removeActiveFolder(plugin);
 	setActiveFolder(folder.path, plugin);
-}
-
-export async function tempDisableSync(
-	plugin: FolderNotesPlugin,
-	folder: TFolder,
-): Promise<
-	[
-		excludedFolder: ExcludedFolder | undefined,
-		excludedFolderExisted: boolean,
-		disabledSync: boolean
-	]
-> {
-	let excludedFolder = getExcludedFolder(plugin, folder.path, false);
-	let excludedFolderExisted = true;
-	let disabledSync = false;
-
-	if (!excludedFolder) {
-		excludedFolderExisted = false;
-		excludedFolder = new ExcludedFolder(
-			folder.path,
-			plugin.settings.excludeFolders.length,
-			undefined,
-			plugin,
-		);
-		excludedFolder.disableSync = true;
-		addExcludedFolder(plugin, excludedFolder);
-	} else if (!excludedFolder.disableSync) {
-		disabledSync = false;
-		excludedFolder.disableSync = true;
-		updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-	}
-
-	return [excludedFolder, excludedFolderExisted, disabledSync];
 }
 
 export async function openFolderNote(
@@ -368,17 +256,7 @@ export async function openFolderNote(
 	}
 
 	// Try to find an existing tab with this file open
-	let foundLeaf = null;
-	if (focusExistingTab && file instanceof TFile) {
-		plugin.app.workspace.iterateAllLeaves((leaf) => {
-			if (
-				leaf.getViewState().type === 'markdown' &&
-				(leaf.view as MarkdownView).file?.path === path
-			) {
-				foundLeaf = leaf;
-			}
-		});
-	}
+	const foundLeaf = focusExistingTab ? await findLeafWithFile(plugin, path) : null;
 
 	if (foundLeaf) {
 		plugin.app.workspace.setActiveLeaf(foundLeaf, { focus: true });
@@ -391,49 +269,52 @@ export async function openFolderNote(
 	}
 }
 
+async function findLeafWithFile(plugin: FolderNotesPlugin, path: string): Promise<WorkspaceLeaf | null> {
+	const leaves: WorkspaceLeaf[] = [];
+	plugin.app.workspace.iterateAllLeaves((leaf) => {
+		if (leaf.getViewState().state?.file === path) leaves.push(leaf);
+	});
+
+	for (const leaf of leaves) {
+		// Since Obsidian 1.7.2 a tab restored at startup gets its view only once it is shown.
+		await leaf.loadIfDeferred?.();
+		// Panes about a file, such as its outline and backlinks, name the file too, but have no navigation.
+		if (leaf.view.navigation) return leaf;
+	}
+	return null;
+}
+
 export async function deleteFolderNote(
 	plugin: FolderNotesPlugin,
 	file: TFile,
 	displayModal: boolean,
+	folderPath = getFolder(plugin, file)?.path,
 ): Promise<void> {
 	if (plugin.settings.showDeleteConfirmation && displayModal) {
 		return new DeleteConfirmationModal(plugin.app, plugin, file).open();
 	}
-	const folder = getFolder(plugin, file);
-	if (!folder) return;
+	if (!folderPath) return;
 
 	plugin.settings.excludeFolders = plugin.settings.excludeFolders.filter(
-		(excludedFolder) => (excludedFolder.path !== folder.path) || !excludedFolder.showFolderNote);
+		(excludedFolder) => (excludedFolder.path !== folderPath) || !excludedFolder.showFolderNote);
 	void plugin.saveSettings(false);
 
-	removeCSSClassFromFileExplorerEL(folder.path, 'has-folder-note', false, plugin);
-	switch (plugin.settings.deleteFilesAction) {
-		case 'trash':
-			await plugin.app.vault.trash(file, true);
-			break;
-		case 'obsidianTrash':
-			await plugin.app.vault.trash(file, false);
-			break;
-		case 'delete':
-			await plugin.app.vault.delete(file);
-			break;
-	}
+	removeCSSClassFromFileExplorerEL(folderPath, 'has-folder-note', false, plugin);
+	// Documented since Obsidian 1.6.6, but 1.4.10, the oldest version the plugin supports, has it too.
+	await plugin.app.fileManager.trashFile?.(file);
 }
 
 export function extractFolderName(template: string, changedFileName: string): string | null {
 	const [prefix, suffix] = template.split('{{folder_name}}');
+	// A fixed name, without the folder name in it.
+	if (suffix === undefined) return null;
 	if (prefix.trim() === '' && suffix.trim() === '') {
 		return changedFileName;
 	}
 	if (!changedFileName.startsWith(prefix) || !changedFileName.endsWith(suffix)) {
 		return null;
 	}
-	if (changedFileName.startsWith(prefix) && prefix.trim() !== '') {
-		return changedFileName.slice(prefix.length).replace(suffix, '');
-	} else if (changedFileName.endsWith(suffix) && suffix.trim() !== '') {
-		return changedFileName.slice(0, -suffix.length);
-	}
-	return null;
+	return changedFileName.slice(prefix.length, changedFileName.length - suffix.length);
 }
 
 function findFolderNoteFile(
@@ -471,6 +352,12 @@ function getLookupExtensions(type: string): string[] {
 	return extension === '.excalidraw' ? ['.md', '.excalidraw'] : [extension];
 }
 
+function isFolderNoteExtension(plugin: FolderNotesPlugin, extension: string): boolean {
+	return plugin.settings.supportedFileTypes.some(
+		(type) => getLookupExtensions(type).includes(extension),
+	);
+}
+
 export function getFolderNote(
 	plugin: FolderNotesPlugin,
 	folderPath: string,
@@ -492,6 +379,10 @@ export function getFolderNote(
 	return findFolderNoteFile(plugin, path, primaryType);
 }
 
+/** Whether the folder has a folder note that is not detached. */
+export function hasFolderNote(plugin: FolderNotesPlugin, folderPath: string): boolean {
+	return !!getFolderNote(plugin, folderPath) && !getDetachedFolder(plugin, folderPath);
+}
 
 export function detachFolderNote(plugin: FolderNotesPlugin, file: TFile): void {
 	const folder = getFolder(plugin, file);
@@ -526,7 +417,8 @@ export function getFolder(
 		plugin.settings.folderNoteName === file.basename &&
 		plugin.settings.storageLocation === 'insideFolder'
 	) {
-		folderName = file.parent?.name ?? '';
+		// Not file.parent, which is null once the file is deleted.
+		folderName = getFileNameFromPathString(getFolderPathFromString(file.path));
 	}
 	if (!folderName) return null;
 	let folderPath = getFolderPathFromString(file.path);
@@ -551,41 +443,29 @@ export function getFolder(
 	return folder;
 }
 
-export function getFolderNoteFolder(
-	plugin: FolderNotesPlugin,
-	folderNote: TFile | string,
-	fileName: string,
-): TFolder | TAbstractFile | null {
-	if (!folderNote) return null;
-	let filePath = '';
-	if (typeof folderNote === 'string') {
-		filePath = folderNote;
-	} else {
-		fileName = folderNote.basename;
-		filePath = folderNote.path;
-	}
-	const folderName = extractFolderName(plugin.settings.folderNoteName, fileName);
-	if (!plugin.settings.folderNoteName.includes('{{folder_name}}') && plugin.settings.storageLocation === 'insideFolder') {
-		if (folderNote instanceof TFile) {
-			return folderNote.parent;
-		}
-		const file = plugin.app.vault.getAbstractFileByPath(filePath);
-		return file instanceof TFile ? file.parent : null;
-	}
-	if (!folderName) return null;
-	let folderPath = getFolderPathFromString(filePath);
+/**
+ * The folder whose folder note is the file at `path`, going by the path alone: the file may be gone.
+ */
+export function getFolderNoteFolder(plugin: FolderNotesPlugin, path: string): TFolder | null {
+	const fileName = getFileNameFromPathString(path);
+	const baseName = removeExtension(fileName);
+	if (!isFolderNoteExtension(plugin, fileName.slice(baseName.length))) return null;
+
+	const parentPath = getFolderPathFromString(path);
+	let folderPath = parentPath;
 	if (plugin.settings.storageLocation === 'parentFolder') {
-		if (folderPath.trim() === '') {
-			folderPath = folderName;
-		} else {
-			folderPath = `${folderPath}/${folderName}`;
-		}
-	} else {
-		folderPath = getFolderPathFromString(filePath);
+		const folderName = extractFolderName(plugin.settings.folderNoteName, baseName);
+		if (!folderName) return null;
+		folderPath = buildFullPath({ path: parentPath }, folderName);
 	}
+
 	const folder = plugin.app.vault.getAbstractFileByPath(folderPath);
-	if (!folder) { return null; }
-	return folder;
+	if (!(folder instanceof TFolder)) return null;
+	return getFolderNoteName(plugin, folder.name) === baseName ? folder : null;
+}
+
+export function getFolderNoteName(plugin: FolderNotesPlugin, folderName: string): string {
+	return plugin.settings.folderNoteName.replace('{{folder_name}}', () => folderName);
 }
 
 function getFolderInfo(folderPath: string): { path: string; name: string } | null {
@@ -605,7 +485,7 @@ function resolveFileName(
 	const templateName = oldFolderNoteName ?? plugin.settings.folderNoteName;
 	if (!templateName) return null;
 	const nameSource = file ? file.basename : folder.name;
-	return templateName.replace('{{folder_name}}', nameSource);
+	return templateName.replace('{{folder_name}}', () => nameSource);
 }
 
 function adjustFolderPathForStorage(
@@ -623,7 +503,7 @@ function adjustFolderPathForStorage(
 	}
 }
 
-function buildFullPath(folder: { path: string }, fileName: string): string {
+export function buildFullPath(folder: { path: string }, fileName: string): string {
 	return folder.path === '' || folder.path === '/' ? fileName : `${folder.path}/${fileName}`;
 }
 

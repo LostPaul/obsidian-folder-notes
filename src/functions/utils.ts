@@ -1,8 +1,8 @@
-import { TFolder, TFile, View, type Plugin, type TAbstractFile } from 'obsidian';
+import { TFolder, View, type Plugin, type TAbstractFile } from 'obsidian';
 import type { FileExplorerWorkspaceLeaf, FileExplorerView } from '../globals';
-import { getFolderNote } from './folderNoteFunctions';
 import type FolderNotesPlugin from '../main';
-import type { FileTreeItem } from 'obsidian-typings';
+// Adds the undocumented parts of the Obsidian API to its types.
+import type {} from 'obsidian-typings';
 
 function isFileExplorerWorkspaceLeaf(leaf: unknown): leaf is FileExplorerWorkspaceLeaf {
 	const tabHeaderEl = (leaf as { tabHeaderEl?: HTMLElement | null } | null)?.tabHeaderEl;
@@ -26,10 +26,6 @@ export function removeExtension(name: string): string {
 	return name.replace(/\.[^/.]+$/, '');
 }
 
-export function getExtensionFromPathString(path: string): string {
-	return path.slice(path.lastIndexOf('.') >= 0 ? path.lastIndexOf('.') : 0);
-}
-
 export function getFolderPathFromString(path: string): string {
 	const subString = path.lastIndexOf('/') >= 0 ? path.lastIndexOf('/') : 0;
 	const folderPath = path.substring(0, subString);
@@ -38,10 +34,6 @@ export function getFolderPathFromString(path: string): string {
 	}
 	return folderPath;
 
-}
-
-export function getParentFolderPath(path: string): string {
-	return getFolderPathFromString(getFolderPathFromString(path));
 }
 
 export function getFileExplorer(
@@ -63,17 +55,6 @@ export function getFileExplorer(
 	return isFileExplorerWorkspaceLeaf(leaf) ? leaf : undefined;
 }
 
-export function getFileExplorerView(plugin: FolderNotesPlugin): FileExplorerView | undefined {
-	return getFileExplorer(plugin)?.view;
-}
-
-export function getFocusedItem(plugin: FolderNotesPlugin): FileTreeItem | null {
-	const fileExplorer = getFileExplorer(plugin);
-	if (!fileExplorer) { return null; }
-	const { focusedItem } = fileExplorer.view.tree;
-	return focusedItem;
-}
-
 export function getFileExplorerActiveFolder(plugin: FolderNotesPlugin): TFolder | null {
 	// Check if the active view is a file explorer.
 	const view = plugin.app.workspace.getActiveViewOfType(View);
@@ -85,16 +66,6 @@ export function getFileExplorerActiveFolder(plugin: FolderNotesPlugin): TFolder 
 	if (!(activeFileOrFolder instanceof TFolder)) return null;
 	return activeFileOrFolder;
 }
-
-export function getFileExplorerActiveFolderNote(plugin: FolderNotesPlugin): TFile | null {
-	const folder = getFileExplorerActiveFolder(plugin);
-	if (!folder) return null;
-	// Is there any folder note for the active folder?
-	const folderNote = getFolderNote(plugin, folder.path);
-	if (!(folderNote instanceof TFile)) return null;
-	return folderNote;
-}
-
 
 export function getAttachmentFolderPath(plugin: FolderNotesPlugin): string {
 	const attachmentFolderPath = plugin.app.vault.getConfig('attachmentFolderPath') as string;

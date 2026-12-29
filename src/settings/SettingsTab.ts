@@ -5,7 +5,7 @@ import {
 import type FolderNotesPlugin from '../main';
 import type { ExcludePattern } from '../ExcludeFolders/ExcludePattern';
 import type { ExcludedFolder } from '../ExcludeFolders/ExcludeFolder';
-import { getFolderNote } from '../functions/folderNoteFunctions';
+import { getFolderNote, getFolderNoteName } from '../functions/folderNoteFunctions';
 import type { defaultOverviewSettings } from '../obsidian-folder-overview/src/FolderOverview';
 import { renderGeneral } from './GeneralSettings';
 import { renderFileExplorer } from './FileExplorerSettings';
@@ -44,7 +44,7 @@ export interface FolderNotesSettings {
 	newFolderNoteName: string;
 	folderNoteType: string;
 	disableFolderHighlighting: boolean;
-	storageLocation: 'insideFolder' | 'parentFolder' | 'vaultFolder';
+	storageLocation: 'insideFolder' | 'parentFolder';
 	syncDelete: boolean;
 	defaultOverview: defaultOverviewSettings;
 	useSubmenus: boolean;
@@ -70,7 +70,6 @@ export interface FolderNotesSettings {
 	hideCollapsingIconForEmptyFolders: boolean;
 	ignoreAttachmentFolder: boolean;
 	tabManagerEnabled: boolean;
-	deleteFilesAction: 'delete' | 'trash' | 'obsidianTrash';
 	openSidebar: {
 		mobile: boolean;
 		desktop: boolean;
@@ -197,7 +196,6 @@ export const DEFAULT_SETTINGS: FolderNotesSettings = {
 	hideCollapsingIconForEmptyFolders: false,
 	tabManagerEnabled: true,
 	ignoreAttachmentFolder: true,
-	deleteFilesAction: 'trash',
 	openSidebar: {
 		mobile: false,
 		desktop: true,
@@ -340,11 +338,16 @@ export class SettingsTab extends PluginSettingTab {
 		if (requireApiVersion('1.13.0')) {
 			this.update();
 		} else {
-			this.display();
+			this.renderTabs();
 		}
 	}
 
+	/** Called by Obsidian below 1.13, which has no `getSettingDefinitions`. */
 	display(): void {
+		this.renderTabs();
+	}
+
+	private renderTabs(): void {
 		const { plugin } = this;
 		plugin.settingsOpened = true;
 		const { containerEl } = this;
@@ -375,11 +378,7 @@ export class SettingsTab extends PluginSettingTab {
 			});
 		}
 		this.settingsPage = containerEl.createDiv({ cls: 'fn-settings-page' });
-		if (plugin.settings.persistentSettingsTab) {
-			this.renderSettingsPage(plugin.settings.settingsTab);
-		} else {
-			this.renderSettingsPage(this.TABS.GENERAL.id);
-		}
+		this.renderSettingsPage(plugin.settings.settingsTab);
 	}
 
 	renameFolderNotes(): void {
@@ -398,8 +397,7 @@ export class SettingsTab extends PluginSettingTab {
 				if (!(folderNote instanceof TFile)) { continue; }
 
 				// The old name may not contain the folder's name (e.g. "index"), so take it from the folder
-				const newFolderNoteName = this.plugin.settings.folderNoteName
-					.replace('{{folder_name}}', folder.name);
+				const newFolderNoteName = getFolderNoteName(this.plugin, folder.name);
 				// The vault's root folder has no name
 				if (!newFolderNoteName.trim()) { continue; }
 				let newPath = '';
@@ -432,7 +430,7 @@ export class SettingsTab extends PluginSettingTab {
 				if (folderNote instanceof TFile) {
 					if (this.plugin.settings.storageLocation === 'parentFolder') {
 						let newPath = '';
-						if (getFolderPathFromString(file.path).trim() === '') {
+						if (getFolderPathFromString(file.path).trim() === '/') {
 							newPath = `${folderNote.name}`;
 						} else {
 							newPath = `${getFolderPathFromString(file.path)}/${folderNote.name}`;

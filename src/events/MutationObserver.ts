@@ -1,6 +1,6 @@
-import { Keymap, Platform } from 'obsidian';
+import { Keymap, Platform, type TFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
-import { getFolderNote, getFolderNoteFolder } from '../functions/folderNoteFunctions';
+import { getFolderNote } from '../functions/folderNoteFunctions';
 import { handleViewHeaderClick } from './handleClick';
 import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import { updateCSSClassesForFolder } from '../functions/styleFunctions';
@@ -8,6 +8,8 @@ import { updateCSSClassesForFolder } from '../functions/styleFunctions';
 let fileExplorerMutationObserver: MutationObserver | null = null;
 let observedExplorer: HTMLElement | null = null;
 let reconcileTimeout: number | null = null;
+/** The folders in the path above a note that have a click handler already. */
+const clickableBreadcrumbs = new WeakSet<HTMLElement>();
 
 export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 	// Run once on initial layout
@@ -84,7 +86,7 @@ function observeFolderTitleMutations(
 			// change. Title text is also rewritten directly on a text node,
 			// which reports the text node as the mutation target, so fall back
 			// to its parent element.
-			const target = mutation.target instanceof Element
+			const target = mutation.target.instanceOf(Element)
 				? mutation.target
 				: mutation.target.parentElement;
 			const folderPath = getAffectedFolderPath(target);
@@ -276,11 +278,8 @@ async function updateFolderNamesInPath(
 ): Promise<void> {
 	const titleParent = titleContainer.querySelector('.view-header-title-parent');
 	let path = '';
+	let folderNote: TFile | null | undefined = null;
 	const TRAILING_SLASH_LENGTH = 1;
-
-	if (titleParent?.childNodes.length === 0) {
-		titleContainer.classList.remove('hide-folder-note-title-in-path');
-	}
 
 	for (const breadcrumb of Array.from(titleParent?.childNodes ?? [])) {
 		if (!breadcrumb.instanceOf(HTMLElement)) continue;
@@ -296,27 +295,7 @@ async function updateFolderNamesInPath(
 		const folderPath = path.slice(0, -TRAILING_SLASH_LENGTH);
 
 		const excludedFolder = getExcludedFolder(plugin, folderPath, true);
-		if (excludedFolder?.disableFolderNote) {
-			breadcrumb.classList.remove('has-folder-note');
-			breadcrumb.removeAttribute('data-path');
-			continue;
-		}
-		const folderNote = getFolderNote(plugin, folderPath);
-		const viewHeaderTitle = titleContainer.querySelector('.view-header-title');
-
-		if (viewHeaderTitle && folderNote) {
-			const filePath = path + (viewHeaderTitle as HTMLElement).innerText.trim() + '.md';
-			const file = plugin.app.vault.getAbstractFileByPath(
-				filePath);
-			const folder = getFolderNoteFolder(plugin, folderNote, file?.name ?? '');
-			if (folder && file && file.path === folderNote?.path && file.parent?.path !== '/') {
-				viewHeaderTitle.parentElement?.classList.add('hide-folder-note-title-in-path');
-				viewHeaderTitle.classList.add('path-is-folder-note');
-			} else {
-				viewHeaderTitle.parentElement?.classList.remove('hide-folder-note-title-in-path');
-				viewHeaderTitle.classList.remove('path-is-folder-note');
-			}
-		}
+		folderNote = excludedFolder?.disableFolderNote ? null : getFolderNote(plugin, folderPath);
 		if (!folderNote) {
 			breadcrumb.classList.remove('has-folder-note');
 			breadcrumb.removeAttribute('data-path');
@@ -324,9 +303,10 @@ async function updateFolderNamesInPath(
 		}
 		breadcrumb.classList.add('has-folder-note');
 		breadcrumb?.setAttribute('data-path', path.slice(0, -TRAILING_SLASH_LENGTH));
-		if (!breadcrumb.onclick) {
+		if (!clickableBreadcrumbs.has(breadcrumb)) {
+			clickableBreadcrumbs.add(breadcrumb);
 			breadcrumb.addEventListener('click', (e) => {
-				void handleViewHeaderClick(e, plugin);
+				handleViewHeaderClick(e, plugin);
 			}, { capture: true });
 		}
 
@@ -337,6 +317,12 @@ async function updateFolderNamesInPath(
 			);
 		}
 	}
+
+	// The last folder in the path is the one the open file is in, so only its folder note hides the title.
+	const title = titleContainer.querySelector<HTMLElement>('.view-header-title');
+	const isFolderNote = !!folderNote && folderNote.path === `${path}${title?.innerText.trim()}.md`;
+	titleContainer.classList.toggle('hide-folder-note-title-in-path', isFolderNote);
+	title?.classList.toggle('path-is-folder-note', isFolderNote);
 }
 
 // Schedules a callback to run when the browser is idle, or after a timeout as a fallback.

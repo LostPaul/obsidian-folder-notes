@@ -19,6 +19,7 @@ import {
 	addExcludedFolder, deleteExcludedFolder, updateExcludedFolder,
 } from '../ExcludeFolders/functions/folderFunctions';
 import { deletePattern, updatePattern } from '../ExcludeFolders/functions/patternFunctions';
+import { RULE_ORDER_HELP } from '../ExcludeFolders/functions/ruleFunctions';
 import ExcludedFolderSettings from '../ExcludeFolders/modals/ExcludeFolderSettings';
 import PatternSettings from '../ExcludeFolders/modals/PatternSettings';
 import WhitelistedFoldersSettings from '../ExcludeFolders/modals/WhitelistedFoldersSettings';
@@ -341,20 +342,8 @@ function behaviorPage(tab: SettingsTab): SettingDefinitionPage {
 				type: 'group',
 				heading: 'Deletion',
 				items: [
-					toggle('Confirm folder note deletion', 'showDeleteConfirmation', 'Ask for confirmation before deleting a folder note'),
-					{
-						name: 'Deleted folder notes',
-						desc: 'What happens to the folder note after you delete it',
-						control: {
-							type: 'dropdown',
-							key: 'deleteFilesAction',
-							options: {
-								trash: 'Move to system trash',
-								obsidianTrash: 'Move to Obsidian trash (.trash folder)',
-								delete: 'Delete permanently',
-							},
-						},
-					},
+					toggle('Confirm folder note deletion', 'showDeleteConfirmation',
+						'Ask for confirmation before deleting a folder note. Where it goes is up to Obsidian\'s own setting "Deleted files", under "Files and links".'),
 				],
 			},
 			{
@@ -523,7 +512,7 @@ function visibleExcludedFolders(tab: SettingsTab): ExcludedFolder[] {
 }
 
 function isPattern(folder: ExcludedFolder): boolean {
-	return folder.string?.trim() !== '' && folder.path?.trim() === '';
+	return folder.type === 'pattern';
 }
 
 function renderExcludedFolder(tab: SettingsTab, setting: Setting, excludedFolder: ExcludedFolder): void {
@@ -637,6 +626,8 @@ function excludedFoldersPage(tab: SettingsTab): SettingDefinitionPage {
 			cls: 'fn-restart-note',
 			text: 'The regexes and wildcards are only for the folder name, not the path. If you want to switch to a folder path delete the pattern first.',
 		});
+		frag.createEl('br');
+		frag.appendText(RULE_ORDER_HELP);
 	});
 	return {
 		type: 'page',

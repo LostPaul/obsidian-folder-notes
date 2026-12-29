@@ -242,15 +242,19 @@ export async function renderFileExplorer(settingsTab: SettingsTab): Promise<void
 	new Setting(advancedSettings)
 		.setName('File explorer reveal margin')
 		.setDesc('Controls the margin around a folder when revealing a hidden folder note in the file explorer. Increase this if the revealed folder is not shown correctly.')
-		.addSlider((slider) =>
+		.addSlider((slider) => {
 			slider
 				.setLimits(0, MAX_FILE_EXPLORER_REVEAL_MARGIN, 1)
-				.setDynamicTooltip()
 				.setValue(settingsTab.plugin.settings.fileExplorerRevealMargin)
 				.onChange(async (value) => {
 					settingsTab.plugin.settings.fileExplorerRevealMargin = value;
 					await settingsTab.plugin.saveSettings();
-				}),
-		);
+				});
+
+			// Obsidian shows the value next to the slider only since 1.13
+			const valueEl = createSpan({ cls: 'fn-slider-value', text: slider.sliderEl.value });
+			slider.sliderEl.before(valueEl);
+			slider.sliderEl.addEventListener('input', () => valueEl.setText(slider.sliderEl.value));
+		});
 
 }

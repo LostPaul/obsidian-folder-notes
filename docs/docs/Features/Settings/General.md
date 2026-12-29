@@ -13,7 +13,7 @@ Choose if the folder notes should be stored in the folder they're linked to or i
 
 ## Folder note behavior
 ### Confirm folder note deletion
-When enabled a modal pops up when you try to delete folder note using the context menu.
+When enabled a modal pops up when you try to delete folder note using the context menu. Where the deleted folder note goes is up to Obsidian's own setting **Deleted files**, under **Files and links**: system trash, Obsidian trash or permanently deleted.
 ### Open folder note in a new tab by default
 When enabled every folder note opens in a new tab unless it is already open in the currently focused file in the editor and if the subsetting "focus existing tab instead of creating a new one" is also enabled every folder note only has one tab open. If you have different tab open than of a folder note you want to open and the folder note already has a tab open it'll switch to it.
 

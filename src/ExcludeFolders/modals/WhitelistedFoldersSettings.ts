@@ -7,25 +7,29 @@ import {
 	addWhitelistedFolder,
 } from '../functions/whitelistFolderFunctions';
 import { addWhitelistedPatternListItem } from '../functions/whitelistPatternFunctions';
+import { RULE_ORDER_HELP } from '../functions/ruleFunctions';
 
 export default class WhitelistedFoldersSettings extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
-	settingsTab: SettingsTab;
 	constructor(settingsTab: SettingsTab) {
 		super(settingsTab.app);
 		this.plugin = settingsTab.plugin;
-		this.settingsTab = settingsTab;
 		this.app = settingsTab.app;
 	}
 
 	onOpen(): void {
+		this.display();
+	}
 
+	display(): void {
 		const { contentEl } = this;
+		contentEl.empty();
 		contentEl.createEl('h2', { text: 'Manage whitelisted folders' });
 
 		new Setting(contentEl)
 			.setName('Add whitelisted folder')
+			.setDesc(RULE_ORDER_HELP)
 			.setClass('add-exclude-folder-item')
 			.addButton((cb) => {
 				cb.setIcon('plus');
@@ -36,9 +40,7 @@ export default class WhitelistedFoldersSettings extends Modal {
 						'', this.plugin.settings.whitelistFolders.length,
 						undefined, this.plugin,
 					);
-					addWhitelistFolderListItem(
-						this.plugin.settingsTab, contentEl, whitelistedFolder,
-					);
+					addWhitelistFolderListItem(this, contentEl, whitelistedFolder);
 					addWhitelistedFolder(this.plugin, whitelistedFolder);
 				});
 			});
@@ -46,11 +48,10 @@ export default class WhitelistedFoldersSettings extends Modal {
 		this.plugin.settings.whitelistFolders
 			.sort((a, b) => a.position - b.position)
 			.forEach((whitelistedFolder) => {
-				if (whitelistedFolder.string?.trim() !== '' &&
-					whitelistedFolder.path?.trim() === '') {
-					addWhitelistedPatternListItem(this.settingsTab, contentEl, whitelistedFolder);
+				if (whitelistedFolder.type === 'pattern') {
+					addWhitelistedPatternListItem(this, contentEl, whitelistedFolder);
 				} else {
-					addWhitelistFolderListItem(this.settingsTab, contentEl, whitelistedFolder);
+					addWhitelistFolderListItem(this, contentEl, whitelistedFolder);
 				}
 			});
 	}
