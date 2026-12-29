@@ -19,6 +19,7 @@ import {
 	addExcludedFolder, deleteExcludedFolder, updateExcludedFolder,
 } from '../ExcludeFolders/functions/folderFunctions';
 import { deletePattern, updatePattern } from '../ExcludeFolders/functions/patternFunctions';
+import { RULE_ORDER_HELP } from '../ExcludeFolders/functions/ruleFunctions';
 import ExcludedFolderSettings from '../ExcludeFolders/modals/ExcludeFolderSettings';
 import PatternSettings from '../ExcludeFolders/modals/PatternSettings';
 import WhitelistedFoldersSettings from '../ExcludeFolders/modals/WhitelistedFoldersSettings';
@@ -511,7 +512,7 @@ function visibleExcludedFolders(tab: SettingsTab): ExcludedFolder[] {
 }
 
 function isPattern(folder: ExcludedFolder): boolean {
-	return folder.string?.trim() !== '' && folder.path?.trim() === '';
+	return folder.type === 'pattern';
 }
 
 function renderExcludedFolder(tab: SettingsTab, setting: Setting, excludedFolder: ExcludedFolder): void {
@@ -625,6 +626,8 @@ function excludedFoldersPage(tab: SettingsTab): SettingDefinitionPage {
 			cls: 'fn-restart-note',
 			text: 'The regexes and wildcards are only for the folder name, not the path. If you want to switch to a folder path delete the pattern first.',
 		});
+		frag.createEl('br');
+		frag.appendText(RULE_ORDER_HELP);
 	});
 	return {
 		type: 'page',

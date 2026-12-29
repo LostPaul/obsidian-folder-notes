@@ -65,7 +65,7 @@ export default class WhitelistFolderSettings extends Modal {
 					.setValue(this.whitelistedFolder.hideInFileExplorer)
 					.onChange(async (value) => {
 						this.whitelistedFolder.hideInFileExplorer = value;
-						await this.plugin.saveSettings();
+						await this.plugin.saveSettings(true);
 					}),
 			);
 

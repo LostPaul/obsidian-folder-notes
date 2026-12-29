@@ -426,8 +426,10 @@ export default class FolderNotesPlugin extends Plugin {
 		if (!folderTitleEl) return;
 		if (this.shouldIgnoreClickByWhitespaceOrCollapse(target, onlyClickedOnFolderTitle)) return;
 
-		const folderPath = this.getValidFolderPath(folderTitleEl);
+		const folderPath = folderTitleEl.getAttribute('data-path');
 		if (!folderPath) return;
+		const excludedFolder = getExcludedFolder(this, folderPath, true);
+		if (excludedFolder?.disableFolderNote) return;
 
 		const usedCtrl = this.isCtrlUsed(evt);
 		const folderNote = getFolderNote(this, folderPath);
@@ -439,7 +441,8 @@ export default class FolderNotesPlugin extends Plugin {
 		if (!(folderNote instanceof TFile)) return;
 		if (!this.shouldOpenNote(usedCtrl, evt)) return;
 
-		if (!this.settings.enableCollapsing || usedCtrl) {
+		const { enableCollapsing } = excludedFolder ?? this.settings;
+		if (!enableCollapsing || usedCtrl) {
 			evt.preventDefault();
 			evt.stopImmediatePropagation();
 		}
@@ -470,14 +473,6 @@ export default class FolderNotesPlugin extends Plugin {
 		if (!this.settings.stopWhitespaceCollapsing && !onlyClickedOnFolderTitle) return true;
 		if (target.closest('.collapse-icon')) return true;
 		return false;
-	}
-
-	private getValidFolderPath(folderTitleEl: HTMLElement): string | null {
-		const folderPath = folderTitleEl.getAttribute('data-path');
-		if (!folderPath) return null;
-		const excludedFolder = getExcludedFolder(this, folderPath, true);
-		if (excludedFolder?.disableFolderNote) return null;
-		return folderPath;
 	}
 
 	private isCtrlUsed(evt: MouseEvent): boolean {

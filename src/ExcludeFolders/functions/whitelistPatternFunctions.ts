@@ -1,10 +1,9 @@
 import type FolderNotesPlugin from '../../main';
 import { Setting } from 'obsidian';
-import type { SettingsTab } from '../../settings/SettingsTab';
-import { resyncArray } from './folderFunctions';
+import type WhitelistedFoldersSettings from '../modals/WhitelistedFoldersSettings';
 import WhitelistPatternSettings from '../modals/WhitelistPatternSettings';
 import type { WhitelistedPattern } from '../WhitelistPattern';
-import { addWhitelistedFolder, updateWhitelistedFolder } from './whitelistFolderFunctions';
+import { addWhitelistedFolder, resyncArray, updateWhitelistedFolder } from './whitelistFolderFunctions';
 
 const REGEX_PREFIX = '{regex}';
 const STAR = '*';
@@ -73,11 +72,11 @@ export function getWhitelistedFoldersByPattern(
 }
 
 export function addWhitelistedPatternListItem(
-	settings: SettingsTab,
+	dialog: WhitelistedFoldersSettings,
 	containerEl: HTMLElement,
 	pattern: WhitelistedPattern,
 ): void {
-	const { plugin } = settings;
+	const { plugin } = dialog;
 	const setting = new Setting(containerEl);
 	setting.setClass('fn-exclude-folder-list');
 	setting.addSearch((cb) => {
@@ -85,7 +84,7 @@ export function addWhitelistedPatternListItem(
 		cb.setPlaceholder('Pattern');
 		cb.setValue(pattern.string);
 		cb.onChange((value) => {
-			const exists = plugin.settings.whitelistFolders.some(
+			const exists = value !== '' && plugin.settings.whitelistFolders.some(
 				(folder) => folder.string === value,
 			);
 			if (exists) { return; }
@@ -123,7 +122,7 @@ export function addWhitelistedPatternListItem(
 					updateWhitelistedFolder(plugin, oldPattern, oldPattern);
 				}
 			}
-			settings.refresh();
+			dialog.display();
 		});
 	});
 
@@ -152,7 +151,7 @@ export function addWhitelistedPatternListItem(
 					updateWhitelistedFolder(plugin, oldPattern, oldPattern);
 				}
 			}
-			settings.refresh();
+			dialog.display();
 		});
 	});
 

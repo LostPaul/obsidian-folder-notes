@@ -1,16 +1,17 @@
 import type FolderNotesPlugin from '../../main';
-import { getFolderNameFromPathString, getFolderPathFromString } from '../../functions/utils';
+import { getFolderNameFromPathString } from '../../functions/utils';
 import type { WhitelistedFolder } from '../WhitelistFolder';
 import { WhitelistedPattern } from '../WhitelistPattern';
 import { Setting, ButtonComponent } from 'obsidian';
 import { FolderSuggest } from '../../suggesters/FolderSuggester';
-import type { SettingsTab } from '../../settings/SettingsTab';
+import type WhitelistedFoldersSettings from '../modals/WhitelistedFoldersSettings';
 import WhitelistFolderSettings from '../modals/WhitelistFolderSettings';
 import {
 	updateWhitelistedPattern,
 	getWhitelistedFoldersByPattern,
 	addWhitelistedPatternListItem,
 } from './whitelistPatternFunctions';
+import { coversPath, sortByPosition } from './ruleFunctions';
 
 export function getWhitelistedFolder(
 	plugin: FolderNotesPlugin,
@@ -20,12 +21,17 @@ export function getWhitelistedFolder(
 	const folderName = getFolderNameFromPathString(path);
 	const matchedPatterns = getWhitelistedFoldersByPattern(plugin, folderName);
 	const whitelistedFolders = getWhitelistedFoldersByPath(plugin, path);
-	const combinedWhitelistedFolders = [...matchedPatterns, ...whitelistedFolders];
+	const combinedWhitelistedFolders = [
+		...sortByPosition(matchedPatterns),
+		...sortByPosition(whitelistedFolders),
+	];
 	const propertiesToCopy: (keyof WhitelistedFolder)[] = [
 		'enableAutoCreate',
 		'enableFolderNote',
 		'enableSync',
 		'showInFolderOverview',
+		'hideInFileExplorer',
+		'disableCollapsing',
 	];
 
 	if (combinedWhitelistedFolders.length > 0) {
@@ -55,11 +61,9 @@ export function getWhitelistedFoldersByPath(
 	plugin: FolderNotesPlugin,
 	path: string,
 ): Array<WhitelistedFolder | WhitelistedPattern> {
-	return plugin.settings.whitelistFolders.filter((whitelistedFolder) => {
-		if (whitelistedFolder.path === path) { return true; }
-		if (!whitelistedFolder.subFolders) { return false; }
-		return getFolderPathFromString(path).startsWith(whitelistedFolder.path);
-	});
+	return plugin.settings.whitelistFolders.filter(
+		(whitelistedFolder) => coversPath(whitelistedFolder, path),
+	);
 }
 
 export function addWhitelistedFolder(
@@ -103,11 +107,11 @@ export function resyncArray(plugin: FolderNotesPlugin): void {
 }
 
 export function addWhitelistFolderListItem(
-	settings: SettingsTab,
+	dialog: WhitelistedFoldersSettings,
 	containerEl: HTMLElement,
 	whitelistedFolder: WhitelistedFolder,
 ): void {
-	const { plugin } = settings;
+	const { plugin } = dialog;
 	const setting = new Setting(containerEl);
 	setting.setClass('fn-exclude-folder-list');
 
@@ -134,7 +138,7 @@ export function addWhitelistFolderListItem(
 					plugin,
 				);
 				addWhitelistedFolder(plugin, pattern);
-				addWhitelistedPatternListItem(settings, containerEl, pattern);
+				addWhitelistedPatternListItem(dialog, containerEl, pattern);
 				setting.clear();
 				setting.settingEl.remove();
 			}
@@ -170,7 +174,7 @@ export function addWhitelistFolderListItem(
 					updateWhitelistedFolder(plugin, oldWhitelistedFolder, oldWhitelistedFolder);
 				}
 			}
-			settings.refresh();
+			dialog.display();
 		});
 
 	new ButtonComponent(buttonContainer)
@@ -195,7 +199,7 @@ export function addWhitelistFolderListItem(
 				}
 			}
 
-			settings.refresh();
+			dialog.display();
 		});
 
 	new ButtonComponent(buttonContainer)

@@ -28,7 +28,7 @@ export function handleViewHeaderClick(event: MouseEvent, plugin: FolderNotesPlug
 	const folderNote = getFolderNote(plugin, folderPath);
 	if (folderNote) {
 		// With collapsing on, Obsidian reveals the folder too.
-		if (!excludedFolder?.enableCollapsing && !plugin.settings.enableCollapsing) stopEvent(event);
+		if (!(excludedFolder ?? plugin.settings).enableCollapsing) stopEvent(event);
 		void openFolderNote(plugin, folderNote, event).then(() => handleFolderNoteReveal(plugin, folderNote));
 	} else if (shouldCreateFolderNote(event, plugin)) {
 		stopEvent(event);

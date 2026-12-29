@@ -31,6 +31,8 @@ Test* => matches the name
 ## How to change the settings
 Open the exclude folders settings tab and click on a edit button if you've already excluded folders or added patterns to exclude folders.
 ![Screenshot](../assets/mbZW1SXv8o3fKU4g8j3V.png)
+## The order of the excluded folders
+If several entries of the list cover the same folder, the lowest one counts. A folder always counts more than a pattern. You can move the entries up and down. The same applies to the list of the whitelisted folders.
 ## Default settings
 To edit the default settings for new excluded folders/patterns you just have to click on one of the "Manage" buttons in the settings that are next to "Exclude folder/pattern default settings".
 
