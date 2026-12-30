@@ -11,6 +11,8 @@ export default defineConfig({
 			exclude: ['src/obsidian-folder-overview/**'],
 			include: ['src/**/*.ts'],
 			reporter: ['text', 'html'],
+			// `npm run test:coverage` fails when the tests leave out a line.
+			thresholds: { lines: 100 },
 		},
 		environment: 'jsdom',
 		include: ['test/unit/**/*.test.ts'],

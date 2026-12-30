@@ -21,11 +21,27 @@ Feature requests go to [Discussions](https://github.com/LostPaul/obsidian-folder
 2. Run `npm install`. The tests need a recent Node.js 22, 24 or newer.
 3. Make your change on a branch. Keep each pull request to one change.
 4. Run `npm run build`. It type-checks the code and builds `main.js`.
-5. Run `npm test`. If you have Obsidian installed, also run `npm run test:integration`, which starts a separate Obsidian with a temporary vault. Add a test for what you changed where you can. `npm run test:coverage` shows which lines the unit tests run, and writes the details to `coverage/index.html`.
+5. Run `npm test`. If you have Obsidian installed, also run `npm run test:integration`, which starts a separate Obsidian with a temporary vault. Add a test for what you changed. The check on your pull request runs `npm run test:coverage`, which fails when the unit tests leave out a line of `src`. It lists those lines, and writes the details to `coverage/index.html`. See [Test coverage](#test-coverage).
 6. Try the change in a vault: `npm run dev:vault` creates a development vault, and `npm run dev` rebuilds on every save.
 7. Open the pull request against `main` and describe what changed and why. Link the issue it fixes, if there is one.
 
 Pull requests are merged with **squash and merge**, so the pull request title becomes the commit message.
+
+## Test coverage
+
+The unit tests run every line of the code in `src`, and `npm run test:coverage` fails below 100% of the lines. The folder overview isn't counted, because it has a repository of its own.
+
+If no test can reach a line, leave it out with a comment above it that gives the number of lines and the reason:
+
+```ts
+/* v8 ignore next 3 -- A file that is in the vault always has a parent. */
+if (!(parentFolder instanceof TFolder)) {
+	throw new FolderNotesApiPathError(`Note has no parent folder: ${notePath}`, notePath);
+}
+```
+
+1. Always write the number, also for one line: `v8 ignore next 1`. Without it, the comment has no effect.
+2. Don't leave out a line only because it is hard to test, and don't add files to `coverage.exclude`. If you can't find a way to test a line, open the pull request anyway and ask there.
 
 ## Code style
 
