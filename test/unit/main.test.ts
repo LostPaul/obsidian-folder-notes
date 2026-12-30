@@ -1,5 +1,5 @@
 import {
-	Modal, Platform, type MarkdownPostProcessorContext, type TAbstractFile, type TFile,
+	Component, Modal, Platform, type MarkdownPostProcessorContext, type TAbstractFile, type TFile,
 	type Vault, type WorkspaceLeaf,
 } from 'obsidian';
 import { App, MarkdownEditView, Notice, Plugin } from 'obsidian-test-mocks/obsidian';
@@ -901,18 +901,22 @@ describe('the folder overview', () => {
 	/** Draws the code block of an overview, with an edit button next to it, as Obsidian does. */
 	function createBlock(
 		plugin: FolderNotesPlugin, source: string,
-	): { editButtonEl: HTMLElement; el: HTMLElement } {
+	): { close: () => void; editButtonEl: HTMLElement; el: HTMLElement } {
+		const blockComponent = new Component();
+		blockComponent.load();
 		const containerEl = document.body.createDiv();
 		const el = containerEl.createDiv();
 		const editButtonEl = containerEl.createDiv();
 		const processor = Plugin.fromOriginalType2__(plugin).markdownCodeBlockProcessors__.get('folder-overview')!;
 		const context = {
-			addChild: (): void => undefined,
+			addChild: (child: Component): void => {
+				blockComponent.addChild(child);
+			},
 			getSectionInfo: (): null => null,
 			sourcePath: 'Garden/Garden.md',
 		};
 		void processor(source, el, context as unknown as MarkdownPostProcessorContext);
-		return { editButtonEl, el };
+		return { close: () => blockComponent.unload(), editButtonEl, el };
 	}
 
 	// The in-memory page has no innerText, so what the overview writes to it stays a plain property.
@@ -975,6 +979,33 @@ describe('the folder overview', () => {
 		expect(dialog.yaml.folderPath).toBe('Yard');
 		expect(showSource).not.toHaveBeenCalled();
 		expect(event.defaultPrevented).toBe(true);
+	});
+
+	it('leaves the edit button alone after the block is closed', async () => {
+		const open = vi.spyOn(Modal.prototype, 'open').mockReturnValue(undefined);
+		const plugin = createPlugin(files);
+		await start(plugin);
+		const { close, editButtonEl, el } = createBlock(plugin, 'folderPath: ""');
+		await vi.waitFor(() => expect(getNames(el)).toContain('Rose'));
+
+		close();
+		el.createDiv();
+		await settle();
+		click(editButtonEl);
+
+		expect(open).not.toHaveBeenCalled();
+	});
+
+	it('is not drawn if the block is closed before the vault is ready', async () => {
+		const plugin = createPlugin(files);
+		await load(plugin);
+		const { close, el } = createBlock(plugin, 'folderPath: ""');
+
+		close();
+		finishLayout(plugin);
+		await settle();
+
+		expect(el.childElementCount).toBe(0);
 	});
 
 	it('works without an edit button', async () => {
