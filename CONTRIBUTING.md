@@ -40,7 +40,7 @@ if (!(parentFolder instanceof TFolder)) {
 }
 ```
 
-1. Always write the number, also for one line: `v8 ignore next 1`. Without it, the comment has no effect.
+1. Always write the number, also for one line: `v8 ignore next 1`. Without it, the comment leaves out the whole next statement.
 2. Don't leave out a line only because it is hard to test, and don't add files to `coverage.exclude`. If you can't find a way to test a line, open the pull request anyway and ask there.
 
 ## Code style

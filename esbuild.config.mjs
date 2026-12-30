@@ -12,7 +12,7 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = (process.argv[2] === 'production');
 
-esbuild.build({
+const options = {
 	banner: {
 		js: banner,
 	},
@@ -34,7 +34,6 @@ esbuild.build({
 		'@lezer/lr',
 		...builtinModules],
 	format: 'cjs',
-	watch: !prod,
 	target: 'es2018',
 	logLevel: "info",
 	sourcemap: prod ? false : 'inline',
@@ -42,4 +41,15 @@ esbuild.build({
 	outfile: 'main.js',
 	conditions: ['types'],
 	plugins: [devVaultBuildPlugin()],
-}).catch(() => process.exit(1));
+};
+
+async function run() {
+	if (prod) {
+		await esbuild.build(options);
+		return;
+	}
+	const context = await esbuild.context(options);
+	await context.watch();
+}
+
+run().catch(() => process.exit(1));
