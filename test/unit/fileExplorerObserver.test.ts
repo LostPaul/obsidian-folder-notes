@@ -241,6 +241,27 @@ describe('the titles of Front Matter Title', () => {
 		expect(explorer.getTitleEl('Garden').textContent).toBe('My garden');
 	});
 
+	it('do not overwrite the folder name while it is being renamed in the file explorer', async () => {
+		const { explorer } = await createTitledPlugin();
+		const titleEl = explorer.getTitleEl('Garden');
+
+		// Obsidian shows the actual folder name and makes it editable to start a rename.
+		titleEl.textContent = 'Garden';
+		titleEl.setAttribute('contenteditable', 'true');
+		await flush();
+		expect(titleEl.textContent).toBe('Garden');
+
+		(titleEl.firstChild as Text).data = 'Gardens';
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(titleEl.textContent).toBe('Gardens');
+
+		// Cancelling the rename ends editing and shows the original folder name.
+		titleEl.removeAttribute('contenteditable');
+		titleEl.textContent = 'Garden';
+		await flush();
+		expect(titleEl.textContent).toBe('My garden');
+	});
+
 	it('come back in a file explorer that was opened again', async () => {
 		const { plugin } = await createTitledPlugin();
 		const reopened = createFileExplorer(plugin);
