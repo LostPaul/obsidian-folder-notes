@@ -343,15 +343,23 @@ async function renameFolderOnFileRename(
 		new Notice('A folder with the same name already exists');
 		return;
 	}
-	try {
-		await plugin.app.fileManager.renameFile(oldFolder, newFolderPath);
-	} catch (error) {
-		// Keep the note and its folder in sync if the folder cannot be renamed,
-		// for example while a sync tool briefly locks it.
-		console.error(error);
-		await plugin.app.fileManager.renameFile(file, oldPath);
-		new Notice('Could not rename the folder, so the folder note was renamed back');
-	}
+	// A nested FileManager.renameFile resolves as soon as it is queued.
+	// Catch errors inside the queued link update step, where the rename happens.
+	await plugin.app.fileManager.runAsyncLinkUpdate(async () => {
+		try {
+			await plugin.app.vault.rename(oldFolder, newFolderPath);
+		} catch (error) {
+			console.error(error);
+			try {
+				await plugin.app.vault.rename(file, oldPath);
+			} catch (rollbackError) {
+				console.error(rollbackError);
+				new Notice('Could not rename the folder or rename the folder note back');
+				return;
+			}
+			new Notice('Could not rename the folder, so the folder note was renamed back');
+		}
+	});
 }
 
 function updateExcludedFolderPath(
