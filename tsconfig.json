@@ -17,12 +17,12 @@
       "ES6",
       "ES7",
       "ES2021"
+    ],
+    "types": [
+      "obsidian-typings"
     ]
   },
   "include": [
     "**/*.ts"
-  ],
-  "types": [
-    "obsidian-typings"
   ]
 }
