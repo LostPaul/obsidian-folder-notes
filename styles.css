@@ -147,16 +147,8 @@ body:not(.disable-folder-highlight) .tree-item-self.fn-is-active {
     display: none;
 }
 
-/*
- * The editor lines must beat the core rule .markdown-source-view.mod-cm6 .cm-content > *.
- * :has() hides the lines of a hidden link list: CodeMirror gives a line no class of its own.
- */
-.markdown-source-view.mod-cm6 .cm-content > .cm-line:has(.fv-link-list-item),
-.markdown-source-view.mod-cm6 .cm-content > .cm-line:has(.fv-link-list-start),
-.markdown-source-view.mod-cm6 .cm-content > .cm-line:has(.fv-link-list-end),
+/* The first selector beats the core rule .markdown-source-view.mod-cm6 .cm-content > *. */
 .markdown-source-view.mod-cm6 .cm-content > .fv-hide-overview,
-li:has(.fv-link-list-item),
-.el-ul:has(.fv-link-list-item),
 .fv-hide-overview {
     display: none;
 }
@@ -206,6 +198,11 @@ li:has(.fv-link-list-item),
 
 .folder-overview-grid-item-article h1 {
     font-size: 1.2rem;
+}
+
+.fv-slider-value {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
 }
 
 .overview-setting-item-fv {

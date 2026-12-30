@@ -36,6 +36,7 @@ import { FOLDER_OVERVIEW_VIEW, FolderOverviewView } from './obsidian-folder-over
 import { registerOverviewCommands } from './obsidian-folder-overview/src/Commands';
 import { updateOverviewView, updateViewDropdown } from './obsidian-folder-overview/src/main';
 import { FvIndexDB } from './obsidian-folder-overview/src/utils/IndexDB';
+import { registerLinkListHiding } from './obsidian-folder-overview/src/utils/LinkListHiding';
 import { updateAllOverviews } from './obsidian-folder-overview/src/utils/functions';
 import { getApi, type FolderNotesApi } from './api';
 
@@ -112,6 +113,7 @@ export default class FolderNotesPlugin extends Plugin {
 
 		new Commands(this.app, this).registerCommands();
 		registerOverviewCommands(this);
+		registerLinkListHiding(this);
 
 		this.app.workspace.onLayoutReady(() => this.onLayoutReady());
 
