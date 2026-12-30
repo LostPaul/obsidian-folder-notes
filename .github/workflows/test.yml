@@ -26,3 +26,32 @@ jobs:
       - run: npm run build
 
       - run: npm run test:coverage
+
+  integration-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The current version, and the oldest one that manifest.json allows.
+        obsidian-version: [ public-latest, 1.4.10 ]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - run: xvfb-run -a npm run test:integration
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OBSIDIAN_VERSION: ${{ matrix.obsidian-version }}

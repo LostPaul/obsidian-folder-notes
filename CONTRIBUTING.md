@@ -21,7 +21,7 @@ Feature requests go to [Discussions](https://github.com/LostPaul/obsidian-folder
 2. Run `npm install`. The tests need a recent Node.js 22, 24 or newer.
 3. Make your change on a branch. Keep each pull request to one change.
 4. Run `npm run build`. It type-checks the code and builds `main.js`.
-5. Run `npm test`. If you have Obsidian installed, also run `npm run test:integration`, which starts a separate Obsidian with a temporary vault. Add a test for what you changed. The check on your pull request runs `npm run test:coverage`, which fails when the unit tests leave out a line of `src`. It lists those lines, and writes the details to `coverage/index.html`. See [Test coverage](#test-coverage).
+5. Run `npm test`. If you have Obsidian installed, also run `npm run test:integration`, which starts a separate Obsidian with a temporary vault. Add a test for what you changed. The check on your pull request runs `npm run test:coverage`, which fails when the unit tests leave out a line of `src`. It lists those lines, and writes the details to `coverage/index.html`. See [Test coverage](#test-coverage) and [Integration tests](#integration-tests).
 6. Try the change in a vault: `npm run dev:vault` creates a development vault, and `npm run dev` rebuilds on every save.
 7. Open the pull request against `main` and describe what changed and why. Link the issue it fixes, if there is one.
 
@@ -42,6 +42,16 @@ if (!(parentFolder instanceof TFolder)) {
 
 1. Always write the number, also for one line: `v8 ignore next 1`. Without it, the comment leaves out the whole next statement.
 2. Don't leave out a line only because it is hard to test, and don't add files to `coverage.exclude`. If you can't find a way to test a line, open the pull request anyway and ask there.
+
+## Integration tests
+
+The integration tests do what a user does, with real clicks and key presses, in a real Obsidian. They are in `test/integration`, one file for each feature, and `obsidian.ts` there has the helpers, such as `clickFolder` and `chooseInMenu`.
+
+1. Run `npm run test:integration`, or `npm run test:integration -- click` for one file. It builds the plugin first.
+2. The tests use the Obsidian that you have installed. To use another version, set the environment variable `OBSIDIAN_VERSION`, for example to `1.4.10`, the oldest version that the plugin supports. It is downloaded the first time.
+3. The check on your pull request runs them in the current version and in the oldest one.
+4. `mobile.test.ts` uses the layout that Obsidian has on a phone, in the desktop app. Nothing runs in the Android or iOS app, so try a change for mobile on a phone.
+5. Add an integration test for a new thing that a user can do, and for a bug that only shows in the real app. The combinations of settings belong in the unit tests.
 
 ## Code style
 

@@ -17,7 +17,13 @@ import { refreshAllFolderStyles } from '../functions/styleFunctions';
 import type { WhitelistedFolder } from '../ExcludeFolders/WhitelistFolder';
 import type { WhitelistedPattern } from '../ExcludeFolders/WhitelistPattern';
 import { generateId } from '../functions/generateId';
+import { showFailedPaths } from '../functions/showFailedPaths';
 import { getFolderNotesSettingDefinitions, SETTING_EFFECTS } from './SettingDefinitions';
+
+interface FolderNoteMove {
+	folderNote: TFile;
+	newPath: string;
+}
 
 export interface FolderNotesSettings {
 	syncFolderName: boolean;
@@ -381,8 +387,9 @@ export class SettingsTab extends PluginSettingTab {
 		this.renderSettingsPage(plugin.settings.settingsTab);
 	}
 
-	renameFolderNotes(): void {
+	async renameFolderNotes(): Promise<void> {
 		new Notice('Starting to update folder notes...');
+		const moves: FolderNoteMove[] = [];
 		const oldTemplate = this.plugin.settings.oldFolderNoteName ?? '{{folder_name}}';
 
 		for (const folder of this.app.vault.getAllLoadedFiles()) {
@@ -413,17 +420,18 @@ export class SettingsTab extends PluginSettingTab {
 					newPath = `${folder.path}/${newFolderNoteName}.${folderNote.extension}`;
 				}
 
-				void this.app.fileManager.renameFile(folderNote, newPath);
+				moves.push({ folderNote, newPath });
 			}
 		}
 
 		this.plugin.settings.oldFolderNoteName = this.plugin.settings.folderNoteName;
 		void this.plugin.saveSettings();
-		new Notice('Finished updating folder notes');
+		await this.moveFolderNotes(moves, 'Could not rename', 'Finished updating folder notes');
 	}
 
-	switchStorageLocation(oldMethod: string): void {
+	async switchStorageLocation(oldMethod: string): Promise<void> {
 		new Notice('Starting to switch storage location...');
+		const moves: FolderNoteMove[] = [];
 		this.app.vault.getAllLoadedFiles().forEach((file) => {
 			if (file instanceof TFolder) {
 				const folderNote = getFolderNote(this.plugin, file.path, oldMethod);
@@ -435,19 +443,44 @@ export class SettingsTab extends PluginSettingTab {
 						} else {
 							newPath = `${getFolderPathFromString(file.path)}/${folderNote.name}`;
 						}
-						void this.plugin.app.fileManager.renameFile(folderNote, newPath);
+						moves.push({ folderNote, newPath });
 					} else if (this.plugin.settings.storageLocation === 'insideFolder') {
 						if (getFolderPathFromString(folderNote.path) === file.path) {
 							return;
 						}
 						const newPath = `${file.path}/${folderNote.name}`;
-						void this.plugin.app.fileManager.renameFile(folderNote, newPath);
-
+						moves.push({ folderNote, newPath });
 					}
 				}
 			}
 		});
-		new Notice('Finished switching storage location');
+		await this.moveFolderNotes(moves, 'Could not move', 'Finished switching storage location');
+	}
+
+	/**
+	 * Moves the notes one after another and goes on after a failure. Takes the whole list, because a note that was
+	 * moved already can look like the old note of another folder.
+	 */
+	private async moveFolderNotes(
+		moves: FolderNoteMove[], failureMessage: string, successMessage: string,
+	): Promise<void> {
+		const failedPaths: string[] = [];
+		for (const { folderNote, newPath } of moves) {
+			const { path } = folderNote;
+			if (path === newPath) continue;
+			try {
+				await this.app.fileManager.renameFile(folderNote, newPath);
+			} catch (e) {
+				console.error(`${failureMessage} ${path} to ${newPath}:`, e);
+				failedPaths.push(path);
+			}
+		}
+
+		if (failedPaths.length > 0) {
+			showFailedPaths(failureMessage, failedPaths);
+		} else {
+			new Notice(successMessage);
+		}
 	}
 
 	/** Called by Obsidian when the settings are closed or another tab is opened. */
