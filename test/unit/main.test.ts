@@ -906,7 +906,7 @@ describe('the folder overview', () => {
 		blockComponent.load();
 		const containerEl = document.body.createDiv();
 		const el = containerEl.createDiv();
-		const editButtonEl = containerEl.createDiv();
+		const editButtonEl = containerEl.createDiv('embed-actions').createDiv('edit-block-button');
 		const processor = Plugin.fromOriginalType2__(plugin).markdownCodeBlockProcessors__.get('folder-overview')!;
 		const context = {
 			addChild: (child: Component): void => {
