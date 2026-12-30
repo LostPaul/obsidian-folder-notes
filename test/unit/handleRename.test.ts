@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { Notice } from 'obsidian-test-mocks/obsidian';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type FolderNotesPlugin from '../../src/main';
 import { handleRename } from '../../src/events/handleRename';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
@@ -13,8 +14,55 @@ async function rename(plugin: FolderNotesPlugin, path: string, newPath: string):
 	await plugin.app.fileManager.renameFile(file!, newPath);
 }
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+// Obsidian's FileManager runs nested renames after the current rename; a nested
+// call resolves when queued, not when its operation has actually finished.
+function mockQueuedRenames(plugin: FolderNotesPlugin): void {
+	const { fileManager } = plugin.app;
+	const renameFile = fileManager.renameFile.bind(fileManager);
+	const queue: (() => void | Promise<void>)[] = [];
+	let inProgress = false;
+
+	async function run(step: () => void | Promise<void>): Promise<void> {
+		if (inProgress) {
+			queue.push(step);
+			return;
+		}
+		inProgress = true;
+		try {
+			await step();
+			while (queue.length) {
+				await queue.shift()!();
+			}
+		} finally {
+			inProgress = false;
+		}
+	}
+
+	// The in-memory FileManager does not implement this internal method.
+	Object.defineProperty(fileManager, 'runAsyncLinkUpdate', { value: run });
+	vi.spyOn(fileManager, 'renameFile').mockImplementation(
+		(file, path) => run(() => renameFile(file, path)),
+	);
+}
+
+function watchRenameNotices(plugin: FolderNotesPlugin): {
+	message: unknown;
+	paths: string[];
+}[] {
+	const notices: { message: unknown; paths: string[] }[] = [];
+	vi.spyOn(Notice.prototype, 'constructor__').mockImplementation((message) => {
+		notices.push({ message, paths: getFilePaths(plugin) });
+	});
+	return notices;
+}
+
 function createRenamingPlugin(...args: Parameters<typeof createPlugin>): FolderNotesPlugin {
 	const plugin = createPlugin(...args);
+	mockQueuedRenames(plugin);
 	plugin.app.vault.on('rename', (file, oldPath) => handleRename(file, oldPath, plugin));
 	return plugin;
 }
@@ -290,6 +338,66 @@ describe('renaming a folder note', () => {
 		await vi.waitFor(() => {
 			expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Yard/Tools.md']);
 		});
+	});
+
+	it.each([
+		['insideFolder', 'Projects/Garden/Garden.md', 'Projects/Garden/Yard.md'],
+		['parentFolder', 'Projects/Garden.md', 'Projects/Yard.md'],
+	] as const)('takes the rename back if the queued folder rename fails in %s storage', async (
+		storageLocation, path, newPath,
+	) => {
+		const files = { [path]: '', 'Projects/Garden/Plants.md': '', 'Projects/Tools.md': '' };
+		const plugin = createRenamingPlugin(files, { storageLocation });
+		const notices = watchRenameNotices(plugin);
+		const { vault } = plugin.app;
+		const renameVault = vault.rename.bind(vault);
+		const folderError = new Error('EBUSY: could not rename folder');
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		vi.spyOn(vault, 'rename').mockImplementation((file, target) => {
+			if (target === 'Projects/Yard') {
+				expect(getFilePaths(plugin)).toContain(newPath);
+				expect(notices).toEqual([]);
+				return Promise.reject(folderError);
+			}
+			return renameVault(file, target);
+		});
+
+		await expect(rename(plugin, path, newPath)).resolves.toBeUndefined();
+
+		const expectedPaths = Object.keys(files).sort();
+		expect(getFilePaths(plugin)).toEqual(expectedPaths);
+		expect(vault.getAbstractFileByPath('Projects/Garden')).not.toBeNull();
+		expect(vault.getAbstractFileByPath('Projects/Yard')).toBeNull();
+		expect(notices).toEqual([{
+			message: 'Could not rename the folder, so the folder note was renamed back',
+			paths: expectedPaths,
+		}]);
+		expect(console.error).toHaveBeenCalledWith(folderError);
+	});
+
+	it('reports a failed rollback without saying the note was renamed back', async () => {
+		const plugin = createRenamingPlugin({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		const notices = watchRenameNotices(plugin);
+		const { vault } = plugin.app;
+		const renameVault = vault.rename.bind(vault);
+		const folderError = new Error('EBUSY: could not rename folder');
+		const noteError = new Error('EBUSY: could not restore note');
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		vi.spyOn(vault, 'rename').mockImplementation((file, path) => {
+			if (path === 'Yard') return Promise.reject(folderError);
+			if (path === 'Garden/Garden.md') return Promise.reject(noteError);
+			return renameVault(file, path);
+		});
+
+		await expect(rename(plugin, 'Garden/Garden.md', 'Garden/Yard.md')).resolves.toBeUndefined();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Plants.md', 'Garden/Yard.md']);
+		expect(notices).toEqual([{
+			message: 'Could not rename the folder or rename the folder note back',
+			paths: ['Garden/Plants.md', 'Garden/Yard.md'],
+		}]);
+		expect(console.error).toHaveBeenCalledWith(folderError);
+		expect(console.error).toHaveBeenCalledWith(noteError);
 	});
 });
 
