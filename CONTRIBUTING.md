@@ -47,7 +47,7 @@ if (!(parentFolder instanceof TFolder)) {
 
 The integration tests do what a user does, with real clicks and key presses, in a real Obsidian. They are in `test/integration`, one file for each feature, and `obsidian.ts` there has the helpers, such as `clickFolder` and `chooseInMenu`.
 
-1. Run `npm run build` first, because the tests use the built plugin. Then run `npm run test:integration`, or `npm run test:integration -- click` for one file.
+1. Run `npm run test:integration`, or `npm run test:integration -- click` for one file. It builds the plugin first.
 2. The tests use the Obsidian that you have installed. To use another version, set the environment variable `OBSIDIAN_VERSION`, for example to `1.4.10`, the oldest version that the plugin supports. It is downloaded the first time.
 3. The check on your pull request runs them in the current version and in the oldest one.
 4. `mobile.test.ts` uses the layout that Obsidian has on a phone, in the desktop app. Nothing runs in the Android or iOS app, so try a change for mobile on a phone.

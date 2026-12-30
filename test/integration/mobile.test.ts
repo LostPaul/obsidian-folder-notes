@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disableMobileLayout, enableMobileLayout } from 'obsidian-integration-testing';
 import {
-	changeSettings, chooseInMenu, clickButton, clickFolder, createFiles, getActiveFile, getExplorerItem, getPaths,
-	getSavedSettings, resetObsidianForEachTest, vaultPath,
+	changeSettings, chooseInMenu, clickButton, clickFolder, createFiles, getActiveFile,
+	getExplorerItem, getPaths, getSavedSettings, resetObsidianForEachTest, vaultPath,
 } from './obsidian';
 
 // The layout that Obsidian has on a phone, in the desktop app. It is no test of the Android or iOS app.

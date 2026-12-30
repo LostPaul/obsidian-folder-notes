@@ -54,8 +54,9 @@ export function resetObsidianForEachTest(): void {
 
 				await app.plugins.disablePlugin('folder-notes');
 				for (const file of [...app.vault.getRoot().children]) await app.vault.delete(file, true);
-				const settingsPath = `${app.vault.configDir}/plugins/folder-notes/data.json`;
-				if (await app.vault.adapter.exists(settingsPath)) await app.vault.adapter.remove(settingsPath);
+				const { adapter, configDir } = app.vault;
+				const settingsPath = `${configDir}/plugins/folder-notes/data.json`;
+				if (await adapter.exists(settingsPath)) await adapter.remove(settingsPath);
 				await app.plugins.enablePlugin('folder-notes');
 			},
 		});
@@ -70,7 +71,9 @@ export async function createFiles(files: Record<string, string>): Promise<void> 
 		callback: async ({ app, files: contents }) => {
 			for (const [path, content] of Object.entries(contents)) {
 				const folderPath = path.slice(0, Math.max(path.lastIndexOf('/'), 0));
-				if (folderPath && !app.vault.getAbstractFileByPath(folderPath)) await app.vault.createFolder(folderPath);
+				if (folderPath && !app.vault.getAbstractFileByPath(folderPath)) {
+					await app.vault.createFolder(folderPath);
+				}
 				if (!path.endsWith('/')) await app.vault.create(path, content);
 			}
 		},
@@ -215,7 +218,10 @@ export async function selectAllInEditor(): Promise<void> {
 }
 
 export async function getEditorText(): Promise<string | undefined> {
-	return evalInObsidian({ vaultPath, callback: ({ app }) => app.workspace.activeEditor?.editor?.getValue() });
+	return evalInObsidian({
+		vaultPath,
+		callback: ({ app }) => app.workspace.activeEditor?.editor?.getValue(),
+	});
 }
 
 /** Waits long enough to see that nothing happens. */

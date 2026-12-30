@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	changeSettings, chooseInMenu, click, clickFolder, closeSettings, createFiles, getActiveFile, getExplorerItem,
-	getPaths, openSettingDialog, openSettings, pressKey, resetObsidianForEachTest, typeInField, waitForNothing,
+	changeSettings, chooseInMenu, click, clickFolder, closeSettings, createFiles, getActiveFile,
+	getExplorerItem, getPaths, openSettingDialog, openSettings, pressKey, resetObsidianForEachTest,
+	typeInField, waitForNothing,
 } from './obsidian';
 
 resetObsidianForEachTest();

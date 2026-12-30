@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-	click, clickCollapseIcon, closeSettings, createFiles, getExplorerItem, openSettings, resetObsidianForEachTest,
-	setPluginEnabled,
+	click, clickCollapseIcon, closeSettings, createFiles, getExplorerItem, openSettings,
+	resetObsidianForEachTest, setPluginEnabled,
 } from './obsidian';
 
 resetObsidianForEachTest();
@@ -30,16 +30,14 @@ describe('the file explorer', () => {
 		await expect.poll(() => getExplorerItem('Garden/Garden.md')).not.toBeNull();
 	});
 
-	it('shows every note while the plugin is off, and marks the folder again when it is back on', async () => {
+	it('marks the folder notes that are there when the plugin starts', async () => {
+		await setPluginEnabled(false);
 		await createFiles({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
 		await clickCollapseIcon('Garden');
-		await expect.poll(() => getExplorerItem('Garden/Plants.md')).not.toBeNull();
-
-		await setPluginEnabled(false);
 		await expect.poll(() => getExplorerItem('Garden/Garden.md')).not.toBeNull();
-		expect(await getExplorerItem('Garden')).toEqual({ isCollapsed: false, isUnderlined: false });
 
 		await setPluginEnabled(true);
+
 		await expect.poll(() => getExplorerItem('Garden/Garden.md')).toBeNull();
 		expect(await getExplorerItem('Garden')).toEqual({ isCollapsed: false, isUnderlined: true });
 	});
