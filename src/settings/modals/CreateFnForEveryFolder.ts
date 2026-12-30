@@ -1,6 +1,7 @@
 import { Modal, Setting, TFolder, Notice, normalizePath, type App, type ButtonComponent } from 'obsidian';
 import type FolderNotesPlugin from '../../main';
 import { createFolderNote, getFolderNote } from '../../functions/folderNoteFunctions';
+import { showFailedPaths } from '../../functions/showFailedPaths';
 import { getTemplatePlugins } from '../../template';
 import { getExcludedFolder } from '../../ExcludeFolders/functions/folderFunctions';
 export default class ConfirmationModal extends Modal {
@@ -97,14 +98,7 @@ export default class ConfirmationModal extends Modal {
 			}
 		}
 
-		if (failedPaths.length > 0) {
-			const MAX_SHOWN = 10;
-			const hidden = failedPaths.length - MAX_SHOWN;
-			const lines = failedPaths.slice(0, MAX_SHOWN);
-			if (hidden > 0) lines.push(`and ${hidden} more (see the developer console)`);
-			// Stays until it is clicked.
-			new Notice(`Could not create a folder note for:\n${lines.join('\n')}`, 0);
-		}
+		if (failedPaths.length > 0) showFailedPaths('Could not create a folder note for', failedPaths);
 	}
 
 	private getTemplatesFolderPath(): string {

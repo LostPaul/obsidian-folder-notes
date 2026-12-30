@@ -5,14 +5,14 @@ export default class BackupWarningModal extends Modal {
 	plugin: FolderNotesPlugin;
 	title: string;
 	desc: string;
-	callback: (oldMethod: string) => void;
+	callback: (oldMethod: string) => Promise<void>;
 	args: [string];
 
 	constructor(
 		plugin: FolderNotesPlugin,
 		title: string,
 		description: string,
-		callback: (oldMethod: string) => void,
+		callback: (oldMethod: string) => Promise<void>,
 		args: [string],
 	) {
 		super(plugin.app);
@@ -56,7 +56,7 @@ export default class BackupWarningModal extends Modal {
 	}
 
 	protected confirm(): void {
-		this.callback(...this.args);
+		void this.callback(...this.args);
 	}
 
 	onClose(): void {
