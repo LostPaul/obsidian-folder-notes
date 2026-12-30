@@ -5,6 +5,38 @@ section at the top before tagging; the release fails if the section is missing o
 Text inside comments like this one is not shown on GitHub.
 -->
 
+## 1.8.33
+### Check these after updating
+- "Rename existing folder notes" no longer gives folder notes an empty name after a fixed name such as `index` (#384, thanks @ysfce). Notes lost that way are still in their folders, as a file named `.md`: show hidden files in your system's file manager and rename it to `<folder name>.md` to get the note back
+- Enter now confirms the dialogs for deleting, replacing and creating folder notes
+- A list item of your own that embeds a note with a hidden overview link list is no longer hidden
+
+### Folder overview
+- Fixed overviews in the list style making Obsidian slower each time they were drawn (thanks @kriss-spy)
+- "Auto-update links without opening the overview" now also covers new, renamed and moved notes, and works if no note was open at startup
+- "Collapse all in the tree by default" now works when an overview is first drawn, and overviews without a style of their own use the default style
+- In the reading view, a list of your own right before or after a hidden overview link list is no longer hidden
+- A click on a link in an overview at the start of a callout now opens the note, not the settings of the overview
+- The folder field now suggests all folders, not only those among the first 100 files. So does the one in the settings of excluded folders
+
+### Creating and renaming
+- Fixed creating a folder note from a selection or a file, which could take over an existing note or folder, or put the file into a second folder of the same name
+- If a folder note cannot be created, also automatically, a notice now says so, and the selected text stays as it is
+- Fixed "Auto-create on folder creation" staying off after an error, and new folders getting no folder note after the file type dialog was closed once
+- "Create folder note for every folder" now goes on after a folder that fails, and leaves out the subfolders of the templates folder
+- Fixed the missing name fields of "Rename existing folder notes"
+- "Rename existing folder notes" and "Switch storage location" now name the notes that could not be renamed or moved, instead of only saying that they are finished
+- Renaming a folder in the file explorer no longer saves its title from Front Matter Title as its name (#401, thanks @HurrairaBaloch)
+- If a folder cannot be renamed after its folder note was renamed, the note gets its old name back, and a notice says so (#364, thanks @HurrairaBaloch)
+
+### Settings and file explorer
+- "Hide folder note name in the path" now works for canvas and base folder notes too (#366, thanks @Fisherman121)
+- A changed name, file type or storage location now shows in the file explorer without a restart
+- A whitelisted pattern now has the toggle "Hide folder note in file explorer"
+- "Remove folder from excluded folders" now says which parent folder or pattern still excludes the folder
+- The dialog for a custom file type adds the type only with "Add" or Enter, and "Don't ask again" no longer counts if the dialog is canceled
+- Dragging a folder into a note works if no note was open at startup, and turning the plugin off now stops all of it
+
 ## 1.8.32
 ### Check these after updating
 - Removed the setting "Deleted folder notes". Deleted folder notes now go where Obsidian's own setting "Deleted files" (under "Files and links") says, like any other file. Check that setting if yours differed: if Obsidian is set to delete files permanently, folder notes are now deleted permanently too (#375)
