@@ -37,6 +37,7 @@ import { registerOverviewCommands } from './obsidian-folder-overview/src/Command
 import { updateOverviewView, updateViewDropdown } from './obsidian-folder-overview/src/main';
 import { FvIndexDB } from './obsidian-folder-overview/src/utils/IndexDB';
 import { registerLinkListHiding } from './obsidian-folder-overview/src/utils/LinkListHiding';
+import { OverviewBlockLifecycle } from './obsidian-folder-overview/src/utils/OverviewBlockLifecycle';
 import { updateAllOverviews } from './obsidian-folder-overview/src/utils/functions';
 import { getApi, type FolderNotesApi } from './api';
 
@@ -90,9 +91,6 @@ export default class FolderNotesPlugin extends Plugin {
 	askModalCurrentlyOpen = false;
 	fvIndexDB!: FvIndexDB;
 	api!: FolderNotesApi;
-	// Folder overview edit buttons that already have a click listener, mapped to the latest
-	// handler, so the MutationObserver in handleOverviewBlock doesn't add a listener per mutation.
-	private overviewEditHandlers: WeakMap<Node, () => void> = new WeakMap();
 	private fileExplorerClickComponents: Map<Document, Component> = new Map();
 	private isEditorDropPatched = false;
 	private updateAllOverviewsDebounced = debounce(() => {
@@ -480,33 +478,17 @@ export default class FolderNotesPlugin extends Plugin {
 	}
 
 	handleOverviewBlock(source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): void {
-		const observer = new MutationObserver(() => {
-			const editButton = el.parentElement?.childNodes.item(1);
-			if (!editButton) return;
-			const hasListener = this.overviewEditHandlers.has(editButton);
-			this.overviewEditHandlers.set(editButton, () => {
-				new FolderOverviewSettings(
-					this.app,
-					this,
-					parseYaml(source) as defaultOverviewSettings,
-					ctx,
-					el,
-					this.settings.defaultOverview,
-				).open();
-			});
-			if (hasListener) return;
-			editButton.addEventListener('click', (e) => {
-				e.stopImmediatePropagation();
-				e.preventDefault();
-				e.stopPropagation();
-				this.overviewEditHandlers.get(editButton)?.();
-			}, { capture: true });
+		const lifecycle = new OverviewBlockLifecycle(el, () => {
+			new FolderOverviewSettings(
+				this.app,
+				this,
+				parseYaml(source) as defaultOverviewSettings,
+				ctx,
+				el,
+				this.settings.defaultOverview,
+			).open();
 		});
-
-		observer.observe(el, {
-			childList: true,
-			subtree: true,
-		});
+		ctx.addChild(lifecycle);
 
 		try {
 			if (this.app.workspace.layoutReady) {
@@ -521,6 +503,7 @@ export default class FolderNotesPlugin extends Plugin {
 				void folderOverview.create(this, el, ctx);
 			} else {
 				this.app.workspace.onLayoutReady(() => {
+					if (lifecycle.disposed) return;
 					const folderOverview = new FolderOverview(
 						this,
 						ctx,
