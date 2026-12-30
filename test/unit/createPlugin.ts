@@ -22,6 +22,12 @@ export function createPlugin(
 	settings: Partial<FolderNotesSettings> = {},
 ): FolderNotesPlugin {
 	const app = App.createConfigured__({ files }).asOriginalType__();
+	// The in-memory FileManager does not implement the internal link update
+	// method. Stand in for its callback when no FileManager rename is in flight.
+	Object.defineProperty(app.fileManager, 'runAsyncLinkUpdate', {
+		configurable: true,
+		value: async (step: () => void | Promise<void>) => { await step(); },
+	});
 	const plugin = new FolderNotesPlugin(app, manifest);
 	plugin.settings = { ...structuredClone(DEFAULT_SETTINGS), ...settings };
 	plugin.activeFolderDom = null;
