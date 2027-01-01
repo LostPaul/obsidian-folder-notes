@@ -981,6 +981,24 @@ describe('the folder overview', () => {
 		expect(event.defaultPrevented).toBe(true);
 	});
 
+	it('does not open its settings with a click on it in a callout, which has no edit button', async () => {
+		const open = vi.spyOn(Modal.prototype, 'open').mockReturnValue(undefined);
+		const plugin = createPlugin(files);
+		await start(plugin);
+		const { editButtonEl, el } = createBlock(plugin, 'folderPath: ""');
+		editButtonEl.parentElement!.remove();
+		// A callout has a line break before its first block.
+		el.before('\n');
+		el.createDiv();
+		await vi.waitFor(() => expect(getNames(el)).toContain('Rose'));
+		await settle();
+
+		const event = click(el);
+
+		expect(open).not.toHaveBeenCalled();
+		expect(event.defaultPrevented).toBe(false);
+	});
+
 	it('leaves the edit button alone after the block is closed', async () => {
 		const open = vi.spyOn(Modal.prototype, 'open').mockReturnValue(undefined);
 		const plugin = createPlugin(files);
