@@ -143,6 +143,20 @@ describe.each(VERSIONS)('the settings in Obsidian %s', (version) => {
 		expect(getMarked()).toEqual(['Garden/Garden.md']);
 	});
 
+	it('draw the marks in the file explorer again only once when they are closed', () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '' });
+		const explorer = createFileExplorer(plugin);
+		const page = open(plugin, version);
+		plugin.settingsOpened = true;
+		page.settingsTab.hide();
+		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
+
+		explorer.getTitleEl('Garden').parentElement!.classList.remove('has-folder-note');
+		page.settingsTab.hide();
+
+		expect(explorer.getClasses('Garden')).not.toContain('has-folder-note');
+	});
+
 	it('offer Bases as long as they are not supported', () => {
 		const page = open(createPlugin({}, { supportedFileTypes: ['md', 'canvas', 'excalidraw'] }), version);
 

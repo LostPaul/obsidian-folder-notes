@@ -83,6 +83,15 @@ describe('applyTemplate', () => {
 		expect(await readNote(plugin)).toBe('');
 	});
 
+	it('lets the Templates plugin insert into the active note if there is no tab to open it in', async () => {
+		const plugin = createPlugin(FILES);
+		const { insertTemplate } = installTemplatePlugins(plugin, { templates: { enabled: true } });
+
+		await applyTemplate(plugin, getFile(plugin, 'Garden/Garden.md'), null, TEMPLATE);
+
+		expect(insertTemplate).toHaveBeenCalledExactlyOnceWith(getFile(plugin, TEMPLATE));
+	});
+
 	it('opens the note before the Templates plugin inserts into the active one', async () => {
 		const plugin = createPlugin(FILES);
 		const { insertTemplate } = installTemplatePlugins(plugin, { templates: { enabled: true } });
