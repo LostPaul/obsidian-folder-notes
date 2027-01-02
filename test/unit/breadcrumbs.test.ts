@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileView, Platform, type TFile, type WorkspaceLeaf } from 'obsidian';
-import { FrontMatterTitlePluginHandler } from '../../src/events/FrontMatterTitle';
+import { App } from 'obsidian-test-mocks/obsidian';
 import {
 	registerFileExplorerObserver, unregisterFileExplorerObserver,
 } from '../../src/events/MutationObserver';
@@ -16,6 +16,8 @@ const files = {
 	'Pond/Pond.canvas': '', 'Pond/Fish.canvas': '', 'Barn/Barn.base': '', 'Barn/Barn.md': '',
 };
 
+let openedPlugin: FolderNotesPlugin | undefined;
+
 beforeEach(() => {
 	vi.useFakeTimers();
 	// jsdom has no innerText.
@@ -28,6 +30,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	openedPlugin?.unload();
+	openedPlugin = undefined;
 	unregisterFileExplorerObserver();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
@@ -78,10 +82,14 @@ async function openNote(
 	createFileExplorer(plugin);
 	const { header, show, viewEl } = createHeader();
 	const view = { containerEl: viewEl, file: null as TFile | null };
+	Object.assign(plugin.app, { internalPlugins: { getEnabledPluginById: () => null } });
 	Object.assign(plugin.app.workspace, { getActiveFileView: () => view });
-	plugin.app.workspace.layoutReady = true;
 	prepare(plugin);
-	registerFileExplorerObserver(plugin);
+	await plugin.saveData(plugin.settings);
+	openedPlugin = plugin;
+	plugin.load();
+	await vi.advanceTimersByTimeAsync(0);
+	App.fromOriginalType__(plugin.app).workspace.setLayoutReady__();
 
 	async function open(newPath: string): Promise<void> {
 		show(newPath);
@@ -206,7 +214,6 @@ describe('the path above a note', () => {
 	it('shows the title from Front Matter Title', async () => {
 		const { header, open } = await openNote('Rake.md', {}, (plugin) => {
 			enableFrontMatterTitle(plugin, { 'Garden/Garden.md': 'My garden' });
-			plugin.fmtpHandler = new FrontMatterTitlePluginHandler(plugin);
 		});
 
 		await open('Garden/Tools.md');
@@ -330,7 +337,7 @@ describe('clicking a folder in the path above a note', () => {
 
 	it('is left to Obsidian once the plugin is turned off', async () => {
 		const { header, plugin } = await openNote('Garden/Plants/Rose.md');
-		unregisterFileExplorerObserver();
+		plugin.unload();
 
 		await click(header.breadcrumbs[0]);
 		await click(header.breadcrumbs[1], { ctrlKey: true });
