@@ -317,32 +317,13 @@ export function extractFolderName(template: string, changedFileName: string): st
 	return changedFileName.slice(prefix.length, changedFileName.length - suffix.length);
 }
 
-function findFolderNoteFile(
-	plugin: FolderNotesPlugin,
-	path: string,
-	primaryType: string,
-): TFile | null {
-	let folderNote = plugin.app.vault.getAbstractFileByPath(path + primaryType);
-	if (
-		folderNote instanceof TFile &&
-		plugin.settings.supportedFileTypes.includes(primaryType.replace('.', ''))
-	) {
-		return folderNote;
-	}
-
-	const supportedFileTypes = plugin.settings.supportedFileTypes.filter(
-		(type) => type !== primaryType.replace('.', ''),
-	);
-
-	for (const type of supportedFileTypes) {
-		for (const extension of getLookupExtensions(type)) {
-			folderNote = plugin.app.vault.getAbstractFileByPath(path + extension);
-			if (folderNote instanceof TFile) {
-				return folderNote;
-			}
-		}
-	}
-	return null;
+/** The extensions that a folder note can have, in the order in which they are looked up. */
+function getFolderNoteExtensions(plugin: FolderNotesPlugin): string[] {
+	const { folderNoteType, supportedFileTypes } = plugin.settings;
+	const primaryType = normalizeFolderNoteType(folderNoteType).replace('.', '');
+	const otherTypes = supportedFileTypes.filter((type) => type !== primaryType);
+	const types = supportedFileTypes.includes(primaryType) ? [primaryType, ...otherTypes] : otherTypes;
+	return types.flatMap(getLookupExtensions);
 }
 
 // Excalidraw drawings are normally kept as markdown, but the Excalidraw plugin can also
@@ -365,18 +346,43 @@ export function getFolderNote(
 	file?: TFile,
 	oldFolderNoteName?: string,
 ): TFile | null | undefined {
-	const folder = getFolderInfo(folderPath);
-	if (!folder) return null;
+	for (const path of getPossiblePaths(plugin, folderPath, storageLocation, file, oldFolderNoteName)) {
+		const folderNote = plugin.app.vault.getAbstractFileByPath(path);
+		if (folderNote instanceof TFile) return folderNote;
+	}
+	return null;
+}
 
-	let fileName = resolveFileName(plugin, folder, file, oldFolderNoteName);
-	if (!fileName) return null;
+/**
+ * Whether the folder has a folder note on disk. Obsidian reports files from another program one by one,
+ * the folder first, so getFolderNote() does not find the note of a new folder yet.
+ */
+export async function hasFolderNoteOnDisk(plugin: FolderNotesPlugin, folderPath: string): Promise<boolean> {
+	const { adapter } = plugin.app.vault;
+	// All at once: the longer this takes, the more often another program writes the note in the meantime.
+	const paths = getPossiblePaths(plugin, folderPath);
+	const results = await Promise.all(paths.map((path) => adapter.exists(path)));
+	return results.includes(true);
+}
+
+/** The paths that the folder note of the folder can have, in the order in which they are looked up. */
+function getPossiblePaths(
+	plugin: FolderNotesPlugin,
+	folderPath: string,
+	storageLocation?: string,
+	file?: TFile,
+	oldFolderNoteName?: string,
+): string[] {
+	const folder = getFolderInfo(folderPath);
+	if (!folder) return [];
+
+	const fileName = resolveFileName(plugin, folder, file, oldFolderNoteName);
+	if (!fileName) return [];
 
 	adjustFolderPathForStorage(folder, folderPath, plugin, storageLocation);
 
 	const path = buildFullPath(folder, fileName);
-	const primaryType = normalizeFolderNoteType(plugin.settings.folderNoteType);
-
-	return findFolderNoteFile(plugin, path, primaryType);
+	return getFolderNoteExtensions(plugin).map((extension) => path + extension);
 }
 
 /** Whether the folder has a folder note that is not detached. */

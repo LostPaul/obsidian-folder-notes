@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TFolder } from 'obsidian';
+import { TFolder, type TAbstractFile, type Vault } from 'obsidian';
 import type FolderNotesPlugin from '../../src/main';
 import { handleCreate } from '../../src/events/handleCreate';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
@@ -17,6 +17,15 @@ function createCreatingPlugin(...args: Parameters<typeof createPlugin>): FolderN
 // For checking that nothing happened, when there is no result to wait for.
 async function settle(): Promise<void> {
 	await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+}
+
+/** Creates the folder or file and then `onDisk`, which Obsidian has not reported yet, as another program does. */
+async function createOnDisk(plugin: FolderNotesPlugin, path: string, onDisk: string): Promise<TAbstractFile> {
+	const { vault } = plugin.app;
+	plugin.app.workspace.layoutReady = true;
+	const created = path.endsWith('.md') ? await vault.create(path, 'Mine') : await vault.createFolder(path);
+	await (onDisk.endsWith('/') ? vault.adapter.mkdir(onDisk.replace(/\/$/, '')) : vault.adapter.write(onDisk, 'Mine'));
+	return created;
 }
 
 describe('auto-create for files', () => {
@@ -61,6 +70,15 @@ describe('auto-create for files', () => {
 		await Promise.all(handled);
 		expect(getFilePaths(plugin)).toEqual(expected);
 		expect(create).toHaveBeenCalledTimes(paths.length);
+	});
+
+	it('leaves a new note alone if its folder is on disk already', async () => {
+		const plugin = createPlugin({ 'Projects/': '' }, { autoCreateForFiles: true });
+		const file = await createOnDisk(plugin, 'Projects/Garden.md', 'Projects/Garden/');
+
+		await handleCreate(file, plugin);
+
+		expect(getFilePaths(plugin)).toEqual(['Projects/Garden.md']);
 	});
 
 	it('leaves a file of an unsupported type alone (#283)', async () => {
@@ -111,5 +129,40 @@ describe('auto-create for folders', () => {
 		await settle();
 
 		expect(getFilePaths(plugin)).toEqual([]);
+	});
+
+	it.each([
+		['the folder note', {}, 'Projects/Garden/Garden.md'],
+		['a folder note of another type', {}, 'Projects/Garden/Garden.canvas'],
+		['a folder note with a fixed name', { folderNoteName: 'index' }, 'Projects/Garden/index.md'],
+		['the folder note next to it', { storageLocation: 'parentFolder' as const }, 'Projects/Garden.md'],
+	])('creates nothing if %s is on disk already', async (_, settings, onDisk) => {
+		const plugin = createPlugin({ 'Projects/': '' }, { autoCreate: true, ...settings });
+		const folder = await createOnDisk(plugin, 'Projects/Garden', onDisk);
+
+		await handleCreate(folder, plugin);
+
+		expect(getFilePaths(plugin)).toEqual([]);
+		expect(await plugin.app.vault.adapter.read(onDisk)).toBe('Mine');
+	});
+
+	it.each([
+		['the folder note is written at the same moment', async ({ adapter }: Vault): Promise<void> => adapter.write('Garden/Garden.md', 'Mine')],
+		['the folder is removed at the same moment', async ({ adapter }: Vault): Promise<void> => adapter.rmdir('Garden', true)],
+	])('only logs the error if %s', async (_, interfere) => {
+		const logError = vi.spyOn(console, 'error').mockReturnValue(undefined);
+		const plugin = createPlugin({}, { autoCreate: true });
+		plugin.app.workspace.layoutReady = true;
+		const { vault } = plugin.app;
+		const folder = await vault.createFolder('Garden');
+		const error = new Error('File already exists.');
+		vi.spyOn(vault, 'create').mockImplementation(async () => {
+			await interfere(vault);
+			throw error;
+		});
+
+		await handleCreate(folder, plugin);
+
+		expect(logError).toHaveBeenCalledExactlyOnceWith(error);
 	});
 });

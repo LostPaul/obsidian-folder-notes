@@ -782,17 +782,23 @@ describe('a change in the vault', () => {
 		await vi.waitFor(() => expect(getFilePaths(plugin)).toContain('Shed/Shed.md'));
 	});
 
-	it('shows a notice if the folder note of a new folder cannot be created', async () => {
+	it.each([
+		['the folder note of a new folder', { autoCreate: true }, 'create', 'Yard/Shed',
+			'Could not create the folder note of "Yard/Shed": No space left'],
+		['the folder of a new note', { autoCreateForFiles: true }, 'createFolder', 'Yard/Shed.md',
+			'Could not create a folder for "Yard/Shed.md": No space left'],
+	] as const)('shows a notice if %s cannot be created', async (_, settings, method, path, notice) => {
 		const logError = vi.spyOn(console, 'error').mockReturnValue(undefined);
 		const showNotice = vi.spyOn(Notice.prototype, 'constructor__');
-		const plugin = createPlugin(files, { autoCreate: true });
+		const plugin = createPlugin(files, settings);
 		await start(plugin);
+		const { vault } = plugin.app;
 		const error = new Error('No space left');
-		vi.spyOn(plugin.app.vault, 'create').mockRejectedValue(error);
+		vi.spyOn(vault, method).mockRejectedValue(error);
 
-		await plugin.app.vault.createFolder('Shed');
+		await (method === 'create' ? vault.createFolder(path) : vault.create(path, ''));
 
-		await vi.waitFor(() => expect(showNotice).toHaveBeenCalledWith('Error handling file creation', undefined));
+		await vi.waitFor(() => expect(showNotice).toHaveBeenCalledWith(notice, undefined));
 		expect(logError).toHaveBeenCalledExactlyOnceWith(error);
 	});
 
