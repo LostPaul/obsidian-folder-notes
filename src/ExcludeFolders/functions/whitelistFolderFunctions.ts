@@ -7,11 +7,10 @@ import { FolderSuggest } from '../../suggesters/FolderSuggester';
 import type WhitelistedFoldersSettings from '../modals/WhitelistedFoldersSettings';
 import WhitelistFolderSettings from '../modals/WhitelistFolderSettings';
 import {
-	updateWhitelistedPattern,
 	getWhitelistedFoldersByPattern,
 	addWhitelistedPatternListItem,
 } from './whitelistPatternFunctions';
-import { coversPath, sortByPosition } from './ruleFunctions';
+import { coversPath, moveRule, sortByPosition } from './ruleFunctions';
 
 export function getWhitelistedFolder(
 	plugin: FolderNotesPlugin,
@@ -160,20 +159,8 @@ export function addWhitelistFolderListItem(
 		.setIcon('up-chevron-glyph')
 		.setTooltip('Move up')
 		.onClick(() => {
-			if (whitelistedFolder.position === 0) { return; }
-			whitelistedFolder.position -= 1;
-			updateWhitelistedFolder(plugin, whitelistedFolder, whitelistedFolder);
-			const oldWhitelistedFolder = plugin.settings.whitelistFolders.find(
-				(folder) => folder.position === whitelistedFolder.position,
-			);
-			if (oldWhitelistedFolder) {
-				oldWhitelistedFolder.position += 1;
-				if (oldWhitelistedFolder.type === 'pattern') {
-					updateWhitelistedPattern(plugin, oldWhitelistedFolder, oldWhitelistedFolder);
-				} else {
-					updateWhitelistedFolder(plugin, oldWhitelistedFolder, oldWhitelistedFolder);
-				}
-			}
+			moveRule(plugin.settings.whitelistFolders, whitelistedFolder, -1);
+			void plugin.saveSettings(true);
 			dialog.display();
 		});
 
@@ -181,24 +168,8 @@ export function addWhitelistFolderListItem(
 		.setIcon('down-chevron-glyph')
 		.setTooltip('Move down')
 		.onClick(() => {
-			if (whitelistedFolder.position === plugin.settings.whitelistFolders.length - 1) {
-				return;
-			}
-			whitelistedFolder.position += 1;
-
-			updateWhitelistedFolder(plugin, whitelistedFolder, whitelistedFolder);
-			const oldWhitelistedFolder = plugin.settings.whitelistFolders.find(
-				(folder) => folder.position === whitelistedFolder.position,
-			);
-			if (oldWhitelistedFolder) {
-				oldWhitelistedFolder.position -= 1;
-				if (oldWhitelistedFolder.type === 'pattern') {
-					updateWhitelistedPattern(plugin, oldWhitelistedFolder, oldWhitelistedFolder);
-				} else {
-					updateWhitelistedFolder(plugin, oldWhitelistedFolder, oldWhitelistedFolder);
-				}
-			}
-
+			moveRule(plugin.settings.whitelistFolders, whitelistedFolder, 1);
+			void plugin.saveSettings(true);
 			dialog.display();
 		});
 
