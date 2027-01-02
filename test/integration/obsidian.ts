@@ -52,6 +52,7 @@ export function resetObsidianForEachTest(): void {
 				leaves.forEach((leaf) => leaf.detach());
 				app.setting.close();
 				document.querySelectorAll<HTMLElement>('.modal-bg, .notice').forEach((element) => element.click());
+				document.querySelectorAll('.test-theme').forEach((element) => element.remove());
 
 				await app.plugins.disablePlugin('folder-notes');
 				for (const file of [...app.vault.getRoot().children]) await app.vault.delete(file, true);
@@ -113,6 +114,17 @@ export async function getPaths(): Promise<string[]> {
 			.filter((file) => file !== app.vault.getRoot())
 			.map((file) => 'children' in file ? `${file.path}/` : file.path)
 			.sort(),
+	});
+}
+
+/** Changes how Obsidian looks until the end of the test, as a theme does. */
+export async function applyTheme(css: string): Promise<void> {
+	await evalInObsidian({
+		vaultPath,
+		input: { css },
+		callback: ({ css: text }) => {
+			document.head.createEl('style', { cls: 'test-theme', text });
+		},
 	});
 }
 

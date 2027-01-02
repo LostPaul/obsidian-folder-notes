@@ -1,7 +1,7 @@
 import type { Modifier } from 'obsidian';
 import { describe, expect, it } from 'vitest';
 import {
-	changeSettings, click, clickCollapseIcon, clickFolder, createFiles, getActiveFile,
+	applyTheme, changeSettings, click, clickCollapseIcon, clickFolder, createFiles, getActiveFile,
 	getExplorerItem, getOpenFiles, getPaths, openFile, resetObsidianForEachTest, waitForNothing,
 } from './obsidian';
 
@@ -87,6 +87,16 @@ describe('clicking a folder in the path above a note', () => {
 		click({ selector: '.mod-root .view-header-breadcrumb', text }, { modifiers });
 
 	it('opens its folder note', async () => {
+		await createFiles({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
+		await openFile('Garden/Plants.md');
+
+		await clickInPath('Garden');
+
+		await expect.poll(getActiveFile).toBe('Garden/Garden.md');
+	});
+
+	it('opens its folder note if the theme shows the path in capital letters', async () => {
+		await applyTheme('.view-header-breadcrumb { text-transform: uppercase; }');
 		await createFiles({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
 		await openFile('Garden/Plants.md');
 

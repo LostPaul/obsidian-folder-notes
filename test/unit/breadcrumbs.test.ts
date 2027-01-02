@@ -20,13 +20,6 @@ let openedPlugin: FolderNotesPlugin | undefined;
 
 beforeEach(() => {
 	vi.useFakeTimers();
-	// jsdom has no innerText.
-	Object.defineProperty(HTMLElement.prototype, 'innerText', {
-		configurable: true,
-		get(this: HTMLElement) {
-			return this.textContent;
-		},
-	});
 });
 
 afterEach(() => {
@@ -36,7 +29,6 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
-	Reflect.deleteProperty(HTMLElement.prototype, 'innerText');
 	document.body.replaceChildren();
 });
 
@@ -348,14 +340,14 @@ describe('clicking a folder in the path above a note', () => {
 	});
 
 	it('creates nothing if the text in the path is not the name of a folder', async () => {
-		// A theme can show the path in capital letters, and then innerText has them too.
-		const { header, plugin } = await openNote('YARD/Shed.md');
+		// Another plugin can show another name in the path.
+		const { header, plugin } = await openNote('My yard/Shed.md');
 		const paths = getFilePaths(plugin);
 
 		await click(header.breadcrumbs[0], { ctrlKey: true });
 
 		expect(getFilePaths(plugin)).toEqual(paths);
-		expect(header.revealed).toEqual(['YARD']);
+		expect(header.revealed).toEqual(['My yard']);
 	});
 
 	it.each([
