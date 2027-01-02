@@ -13,7 +13,7 @@ import { FolderOverview, type defaultOverviewSettings } from './obsidian-folder-
 import { Commands } from './Commands';
 import type { FileExplorerWorkspaceLeaf } from './globals';
 import {
-	registerFileExplorerObserver, unregisterFileExplorerObserver,
+	handleBreadcrumbClick, registerFileExplorerObserver, unregisterFileExplorerObserver,
 } from './events/MutationObserver';
 import { handleRename } from './events/handleRename';
 import {
@@ -244,6 +244,7 @@ export default class FolderNotesPlugin extends Plugin {
 		});
 		component.registerDomEvent(doc, 'click', (evt: MouseEvent) => {
 			this.handleFileExplorerClick(evt);
+			handleBreadcrumbClick(evt, this);
 		}, true);
 		component.registerDomEvent(doc, 'auxclick', (evt: MouseEvent) => {
 			const rightClick = 2;

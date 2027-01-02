@@ -8,8 +8,8 @@ import { updateCSSClassesForFolder } from '../functions/styleFunctions';
 let fileExplorerMutationObserver: MutationObserver | null = null;
 let observedExplorer: HTMLElement | null = null;
 let reconcileTimeout: number | null = null;
-/** The folders in the path above a note that have a click handler already. */
-const clickableBreadcrumbs = new WeakSet<HTMLElement>();
+/** The elements in the path above a note, and the folder that each one stands for. */
+const breadcrumbFolderPaths = new WeakMap<Element, string>();
 
 export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 	// Run once on initial layout
@@ -32,6 +32,18 @@ export function registerFileExplorerObserver(plugin: FolderNotesPlugin): void {
 			void updateFolderNamesInPath(plugin, titleContainer, activeView.file);
 		}),
 	);
+}
+
+/**
+ * Handles a click anywhere in a window, if it is on a folder in the path above a note.
+ *
+ * The elements of the path get no handler of their own. They stay on the screen when the plugin is turned off or
+ * updated, and a handler on them would keep the old plugin in memory for as long as the note is open.
+ */
+export function handleBreadcrumbClick(event: MouseEvent, plugin: FolderNotesPlugin): void {
+	const breadcrumb = (event.target as HTMLElement).closest('.view-header-breadcrumb');
+	const folderPath = breadcrumb && breadcrumbFolderPaths.get(breadcrumb);
+	if (folderPath) handleViewHeaderClick(event, plugin, folderPath);
 }
 
 export function unregisterFileExplorerObserver(): void {
@@ -297,15 +309,8 @@ async function updateFolderNamesInPath(
 		path += '/';
 		const folderPath = path.slice(0, -TRAILING_SLASH_LENGTH);
 
-		// A click can create the folder note too, so a folder without one needs the handler as well.
-		if (!clickableBreadcrumbs.has(breadcrumb)) {
-			clickableBreadcrumbs.add(breadcrumb);
-			breadcrumb.addEventListener('click', (e) => {
-				// The path stays on the screen when the plugin is turned off.
-				if (!fileExplorerMutationObserver) return;
-				handleViewHeaderClick(e, plugin, folderPath);
-			}, { capture: true });
-		}
+		// A click can create the folder note too, so a folder without one is needed as well.
+		if (!breadcrumbFolderPaths.has(breadcrumb)) breadcrumbFolderPaths.set(breadcrumb, folderPath);
 
 		const excludedFolder = getExcludedFolder(plugin, folderPath, true);
 		folderNote = excludedFolder?.disableFolderNote ? null : getFolderNote(plugin, folderPath);
