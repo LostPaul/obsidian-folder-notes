@@ -115,6 +115,12 @@ describe('getFolderNote', () => {
 		expect(getFolderNote(plugin, 'Garden')).toBeNull();
 	});
 
+	it('returns null without a folder, also if a file has the fixed name', () => {
+		const plugin = createPlugin({ 'index.md': '' }, { folderNoteName: 'index' });
+
+		expect(getFolderNote(plugin, '')).toBeNull();
+	});
+
 	it('prefers the default file type over the other supported ones', () => {
 		const files = { 'Garden/Garden.md': '', 'Garden/Garden.canvas': '{}' };
 
@@ -155,6 +161,12 @@ describe('getFolder', () => {
 		const note = plugin.app.vault.getFileByPath(notePath);
 
 		expect(getFolder(plugin, note!)?.path).toBe('Projects/Garden');
+	});
+
+	it('finds nothing for a name that is not a folder note name', () => {
+		const plugin = createPlugin({ 'Garden/Rose.md': '' }, { folderNoteName: '{{folder_name}} note' });
+
+		expect(getFolder(plugin, getFile(plugin, 'Garden/Rose.md'))).toBeNull();
 	});
 });
 
@@ -207,6 +219,15 @@ describe('createFolderNote', () => {
 
 		expect(await readFile(plugin, 'Garden/Garden.canvas')).toBe('{"nodes":[]}');
 		expect(await readFile(plugin, 'Yard/Yard.md')).toBe('');
+	});
+
+	it('creates an empty note if the template is gone', async () => {
+		const plugin = createPlugin({ 'Garden/': '' }, { templatePath: 'Template.base' });
+		installPlugins(plugin);
+
+		await createFolderNote(plugin, 'Garden', false, '.base');
+
+		expect(await readFile(plugin, 'Garden/Garden.base')).toBe('');
 	});
 
 	it('leaves the template of a Markdown note to Templater', async () => {

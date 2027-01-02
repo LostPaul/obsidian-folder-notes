@@ -137,6 +137,41 @@ describe('starting the Front Matter Title integration', () => {
 		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
 	});
 
+	it('keeps the names if Front Matter Title offers nothing', async () => {
+		const plugin = createPlugin(files);
+		enableFrontMatterTitle(plugin, { 'Garden/Garden.md': 'My garden' }, { getApi: () => null });
+		const logError = vi.spyOn(console, 'error').mockReturnValue();
+		const explorer = createFileExplorer(plugin);
+
+		const handler = new FrontMatterTitlePluginHandler(plugin);
+		plugin.fmtpHandler = handler;
+		await settle();
+
+		expect(logError).not.toHaveBeenCalled();
+		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
+		expect(await handler.getNewFolderName(getFolder(plugin, 'Garden'))).toBeNull();
+	});
+
+	it('stops if it is turned off before Front Matter Title has loaded', async () => {
+		const plugin = createPlugin(files);
+		let finishLoading = (): void => undefined;
+		const frontMatterTitle = enableFrontMatterTitle(plugin, { 'Garden/Garden.md': 'My garden' }, {
+			isPluginReady: () => false,
+			awaitPlugin: () => new Promise((resolve) => {
+				finishLoading = resolve;
+			}),
+		});
+		const explorer = createFileExplorer(plugin);
+		const handler = new FrontMatterTitlePluginHandler(plugin);
+
+		handler.deleteEvent();
+		finishLoading();
+		await settle();
+
+		expect(frontMatterTitle.hasListeners()).toBe(false);
+		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
+	});
+
 	it('logs why it could not start', async () => {
 		const plugin = createPlugin(files);
 		const error = new Error('broken');
@@ -188,6 +223,21 @@ describe('a title that changes', () => {
 		Object.assign(frontMatterTitle.titles, { 'Garden/Rose.md': 'My rose', 'Tools/Rake.md': 'My rake' });
 		frontMatterTitle.announce('Garden/Rose.md');
 		frontMatterTitle.announce('Tools/Rake.md');
+		await settle();
+
+		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
+	});
+
+	it.each([
+		['a folder', 'Garden', '{{folder_name}}'],
+		['a file that is gone', 'Garden/Tulip.md', '{{folder_name}}'],
+		['a file whose name is no folder note name', 'Garden/Rose.md', '{{folder_name}} note'],
+	])('is ignored for %s', async (_, path, folderNoteName) => {
+		const { explorer, frontMatterTitle, handler, plugin } = await startIntegration({});
+		plugin.settings.folderNoteName = folderNoteName;
+
+		frontMatterTitle.titles[path] = 'My title';
+		await handler.fmptUpdateFileName({ id: '', result: true, path, pathOnly: false }, true);
 		await settle();
 
 		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
@@ -252,6 +302,35 @@ describe('stopping the Front Matter Title integration', () => {
 		await settle();
 
 		expect(getTitles(explorer)).toEqual(['My garden', 'Plants', 'Tools']);
+	});
+
+	it('leaves the file explorer to the instance that replaced it', async () => {
+		const { explorer, handler, plugin } = await startIntegration({ 'Garden/Garden.md': 'My garden' });
+		plugin.settings.frontMatterTitle.enabled = false;
+		handler.deleteEvent();
+
+		await handler.fmptUpdateFileName(
+			{ id: '', result: false, path: 'Garden/Garden.md', pathOnly: false }, false,
+		);
+		await settle();
+
+		expect(getTitles(explorer)[0]).toBe('My garden');
+	});
+
+	it('leaves the path above a note alone if the setting is turned off during an update', async () => {
+		const { frontMatterTitle, handler, plugin } = await startIntegration(
+			{ 'Garden/Garden.md': 'My garden' },
+		);
+		delete frontMatterTitle.titles['Garden/Garden.md'];
+		const update = handler.updateAllFolderNames();
+		await vi.advanceTimersByTimeAsync(100);
+
+		plugin.settings.frontMatterTitle.enabled = false;
+		const breadcrumb = createBreadcrumb('Garden');
+		await settle();
+		await update;
+
+		expect(breadcrumb.textContent).toBe('Garden');
 	});
 
 	it('gives up on a title that is missing', async () => {

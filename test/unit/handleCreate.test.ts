@@ -3,6 +3,11 @@ import { TFolder, type TAbstractFile, type Vault } from 'obsidian';
 import type FolderNotesPlugin from '../../src/main';
 import { handleCreate } from '../../src/events/handleCreate';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
+import {
+	isFolderNoteAutoCreateSuppressed, withFolderNoteAutoCreateSuppressed,
+} from '../../src/functions/folderNoteAutoCreate';
+import { refreshAllFolderStyles } from '../../src/functions/styleFunctions';
+import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
 
 const SETTLE_MS = 20;
@@ -28,15 +33,41 @@ async function createOnDisk(plugin: FolderNotesPlugin, path: string, onDisk: str
 	return created;
 }
 
+function excludeFolder(plugin: FolderNotesPlugin, path: string): void {
+	const excluded = new ExcludedFolder(path, 0, undefined, plugin);
+	excluded.disableAutoCreate = true;
+	plugin.settings.excludeFolders.push(excluded);
+}
+
 describe('auto-create for files', () => {
-	it('moves a new note into a folder of the same name', async () => {
+	it.each([
+		['Projects/Garden.md', 'Projects/Garden/Garden.md'],
+		['Garden.md', 'Garden/Garden.md'],
+	])('moves a new note into a folder of the same name: %s', async (path, expected) => {
 		const plugin = createCreatingPlugin({ 'Projects/': '' }, { autoCreateForFiles: true });
 
-		await plugin.app.vault.create('Projects/Garden.md', '');
+		await plugin.app.vault.create(path, '');
 
 		await vi.waitFor(() => {
-			expect(getFilePaths(plugin)).toEqual(['Projects/Garden/Garden.md']);
+			expect(getFilePaths(plugin)).toEqual([expected]);
 		});
+	});
+
+	it.each([
+		['is an attachment', 'attachments/Scan.md'],
+		['has the name of a folder that exists', 'Garden.md'],
+		['is in an excluded folder', 'Tools/Rake.md'],
+	])('leaves a note alone that %s', async (_, path) => {
+		const plugin = createCreatingPlugin(
+			{ 'attachments/': '', 'Garden/Rose.md': '', 'Tools/': '' }, { autoCreateForFiles: true },
+		);
+		plugin.app.vault.setConfig('attachmentFolderPath', 'attachments');
+		excludeFolder(plugin, 'Tools');
+
+		await plugin.app.vault.create(path, '');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden/Rose.md', path].sort());
 	});
 
 	it('creates the folder of a new note next to it in parentFolder storage', async () => {
@@ -119,11 +150,20 @@ describe('auto-create for folders', () => {
 		});
 	});
 
+	it('creates a note if attachments are kept next to their note', async () => {
+		const plugin = createCreatingPlugin({}, { autoCreate: true });
+		plugin.app.vault.setConfig('attachmentFolderPath', './');
+
+		await plugin.app.vault.createFolder('Garden');
+
+		await vi.waitFor(() => {
+			expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md']);
+		});
+	});
+
 	it('skips an excluded folder', async () => {
 		const plugin = createCreatingPlugin({}, { autoCreate: true });
-		const excluded = new ExcludedFolder('Garden', 0, undefined, plugin);
-		excluded.disableAutoCreate = true;
-		plugin.settings.excludeFolders.push(excluded);
+		excludeFolder(plugin, 'Garden');
 
 		await plugin.app.vault.createFolder('Garden');
 		await settle();
@@ -164,5 +204,56 @@ describe('auto-create for folders', () => {
 		await handleCreate(folder, plugin);
 
 		expect(logError).toHaveBeenCalledExactlyOnceWith(error);
+	});
+
+	it('skips the attachment folder', async () => {
+		const plugin = createCreatingPlugin({}, { autoCreate: true });
+		plugin.app.vault.setConfig('attachmentFolderPath', './attachments');
+
+		await plugin.app.vault.createFolder('attachments');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual([]);
+	});
+
+	it('neither changes nor opens the note that a folder has already', async () => {
+		const plugin = createCreatingPlugin(
+			{ 'Garden.md': 'Mine' }, { autoCreate: true, storageLocation: 'parentFolder' },
+		);
+
+		await plugin.app.vault.createFolder('Garden');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Garden.md']);
+		expect(await plugin.app.vault.read(plugin.app.vault.getFileByPath('Garden.md')!)).toBe('Mine');
+		expect(plugin.app.workspace.getActiveFile()).toBeNull();
+	});
+
+	it('stays off for each folder that the plugin creates itself, until that one is done', async () => {
+		const plugin = createPlugin();
+
+		await withFolderNoteAutoCreateSuppressed(plugin, 'Garden', async () => {
+			await withFolderNoteAutoCreateSuppressed(plugin, 'Tools', async () => undefined);
+
+			expect(isFolderNoteAutoCreateSuppressed(plugin, 'Garden')).toBe(true);
+			expect(isFolderNoteAutoCreateSuppressed(plugin, 'Tools')).toBe(false);
+		});
+		expect(isFolderNoteAutoCreateSuppressed(plugin, 'Garden')).toBe(false);
+	});
+});
+
+describe('the mark of an empty folder', () => {
+	it.each([
+		['stays if its folder note is created next to it', 'parentFolder', 'Garden.md', true],
+		['goes once there is a file in it', 'insideFolder', 'Garden/Rose.md', false],
+	] as const)('%s', async (_, storageLocation, path, isEmpty) => {
+		const plugin = createCreatingPlugin({ 'Garden/': '' }, { storageLocation });
+		const explorer = createFileExplorer(plugin);
+		refreshAllFolderStyles(plugin);
+		expect(explorer.getClasses('Garden')).toContain('fn-empty-folder');
+
+		await plugin.app.vault.create(path, '');
+
+		expect(explorer.getClasses('Garden').includes('fn-empty-folder')).toBe(isEmpty);
 	});
 });

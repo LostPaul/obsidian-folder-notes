@@ -129,6 +129,28 @@ describe('the path above a note', () => {
 		expect([...header.breadcrumbs[0].classList]).not.toContain('has-folder-note');
 	});
 
+	it('marks the folders if another plugin puts text between them', async () => {
+		const { header, plugin } = await openNote('Garden/Plants/Rose.md');
+		const [garden] = header.breadcrumbs;
+		garden.classList.remove('has-folder-note');
+		garden.before('Path: ');
+
+		plugin.app.workspace.trigger('layout-change');
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect([...garden.classList]).toContain('has-folder-note');
+	});
+
+	it('shows the title again in a header without a path', async () => {
+		const { header, plugin } = await openNote('Garden/Garden.md');
+		header.containerEl.querySelector('.view-header-title-parent')!.remove();
+
+		plugin.app.workspace.trigger('layout-change');
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(hidesTitle(header)).toBe(false);
+	});
+
 	it('hides the title of a folder note, but not of the notes opened after it', async () => {
 		const { header, open } = await openNote('Garden/Garden.md');
 		expect(hidesTitle(header)).toBe(true);

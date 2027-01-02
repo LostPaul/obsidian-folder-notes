@@ -83,6 +83,54 @@ describe('the marks in the file explorer', () => {
 		expect([...gardenEl.firstElementChild!.classList]).toContain('has-folder-note');
 	});
 
+	it('are not set for such a folder once the plugin is turned off', async () => {
+		const { explorer } = createObservingPlugin(files);
+		await flush();
+		const gardenEl = createFolderEl('Garden');
+		gardenEl.firstElementChild!.removeAttribute('data-path');
+		explorer.containerEl.replaceChildren(gardenEl);
+		await flush();
+
+		unregisterFileExplorerObserver();
+		gardenEl.firstElementChild!.setAttribute('data-path', 'Garden');
+		await vi.advanceTimersByTimeAsync(100);
+
+		expect([...gardenEl.firstElementChild!.classList]).not.toContain('has-folder-note');
+	});
+
+	it('are set at startup also if the first folders have no path yet', async () => {
+		const plugin = createPlugin(files);
+		Object.assign(plugin.app.workspace, { getActiveFileView: () => null });
+		const explorer = createFileExplorer(plugin);
+		const gardenEl = createFolderEl('Garden');
+		gardenEl.firstElementChild!.removeAttribute('data-path');
+		explorer.containerEl.prepend(createDiv('nav-folder-title-content'), gardenEl);
+		plugin.app.workspace.layoutReady = true;
+		registerFileExplorerObserver(plugin);
+		await flush();
+		expect(explorer.getClasses('Garden/Plants')).toContain('has-folder-note');
+
+		gardenEl.firstElementChild!.setAttribute('data-path', 'Garden');
+		plugin.app.workspace.trigger('layout-change');
+		await flush();
+
+		expect([...gardenEl.firstElementChild!.classList]).toContain('has-folder-note');
+	});
+
+	it('are set if the open view has no header', async () => {
+		const { plugin } = createObservingPlugin(files);
+		await flush();
+		Object.assign(plugin.app.workspace, {
+			getActiveFileView: () => ({ containerEl: createDiv(), file: null }),
+		});
+
+		const reopened = createFileExplorer(plugin);
+		plugin.app.workspace.trigger('layout-change');
+		await flush();
+
+		expect(reopened.getClasses('Garden')).toContain('has-folder-note');
+	});
+
 	it('are set again if Obsidian replaces the title of a folder', async () => {
 		const { explorer } = createObservingPlugin(files);
 		await flush();
@@ -168,6 +216,21 @@ describe('hovering over a folder', () => {
 		await flush();
 		hover(getTitleEl(gardenEl), { ctrlKey: true });
 		expect(previews).toEqual(['Garden/Garden.md', 'Garden/Garden.md']);
+	});
+
+	it('previews the folder note once the pointer leaves an icon for the name', async () => {
+		const { explorer, plugin } = createObservingPlugin(files);
+		await flush();
+		const previews = watchPreviews(plugin);
+		const titleEl = explorer.getTitleEl('Garden');
+		const iconEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		titleEl.prepend(iconEl);
+
+		iconEl.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, ctrlKey: true }));
+		expect(previews).toEqual([]);
+
+		hover(titleEl, { ctrlKey: true });
+		expect(previews).toEqual(['Garden/Garden.md']);
 	});
 
 	it('works for a name that Obsidian replaces', async () => {
@@ -299,6 +362,45 @@ describe('the titles of Front Matter Title', () => {
 
 		expect(explorer.getTitleEl('Garden').textContent).toBe('My garden');
 	});
+
+	it('come back also if one folder has no path', async () => {
+		const { explorer, titles } = await createTitledPlugin();
+		const brokenEl = createFolderEl('Broken');
+		brokenEl.firstElementChild!.removeAttribute('data-path');
+		explorer.containerEl.prepend(brokenEl);
+		delete titles['Garden/Garden.md'];
+		explorer.getTitleEl('Garden').textContent = 'Garden';
+		await flush();
+
+		titles['Garden/Garden.md'] = 'My garden';
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(explorer.getTitleEl('Garden').textContent).toBe('My garden');
+	});
+
+	it.each([
+		['after a change in a folder overview inside a note', (_, overviewEl): void => {
+			overviewEl.querySelector('.nav-folder-title')!.append(createSpan('icon'));
+		}],
+		['once the file explorer is gone', (explorerEl): void => {
+			explorerEl.querySelector('.nav-folder-title')!.append(createSpan('icon'));
+			explorerEl.remove();
+		}],
+	] as [string, (explorerEl: HTMLElement, overviewEl: HTMLElement) => void][])(
+		'are not checked in the whole file explorer %s', async (_, change) => {
+			const { explorer, plugin } = await createTitledPlugin();
+			const overviewEl = document.body.createDiv();
+			overviewEl.append(createFolderEl('Garden'));
+			await vi.advanceTimersByTimeAsync(1000);
+
+			change(explorer.containerEl, overviewEl);
+			await flush();
+			const update = vi.spyOn(plugin.fmtpHandler!, 'fmptUpdateFolderName');
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expect(update).not.toHaveBeenCalled();
+		},
+	);
 
 	it.each([
 		['the plugin is unloaded', (): void => unregisterFileExplorerObserver()],
