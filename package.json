@@ -34,7 +34,7 @@
 		"jiti": "^2.7.0",
 		"jsdom": "^31.3.0",
 		"obsidian": "^1.16.0",
-		"obsidian-integration-testing": "^19.1.0",
+		"obsidian-integration-testing": "^19.3.0",
 		"obsidian-test-mocks": "^9.1.0",
 		"obsidian-typings": "^6.69.0",
 		"tslib": "2.9.1",
