@@ -305,7 +305,8 @@ async function updateFolderNamesInPath(
 			continue;
 		}
 
-		path += breadcrumb.getAttribute('old-name') ?? (breadcrumb).innerText.trim();
+		// textContent, not innerText: a theme can show the path in capital letters, and innerText has them too.
+		path += breadcrumb.getAttribute('old-name') ?? breadcrumb.textContent.trim();
 		path += '/';
 		const folderPath = path.slice(0, -TRAILING_SLASH_LENGTH);
 
