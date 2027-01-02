@@ -193,14 +193,23 @@ export async function pressKey(key: string, modifiers: Modifier[] = []): Promise
 	});
 }
 
-/** Replaces the text of the field that has the focus. */
+/** Waits until a field has the focus, and replaces its text. */
 export async function typeInField(text: string): Promise<void> {
 	await evalInObsidian({
 		vaultPath,
 		input: { text },
-		callback: ({ lib, text: typedText }) => {
+		callback: async ({ lib, text: typedText }) => {
+			// Obsidian makes a new folder first and starts to edit its name a moment later.
+			await lib.waitUntil({
+				message: 'no field has the focus',
+				predicate: () => {
+					const element = activeDocument.activeElement as HTMLElement | null;
+					if (!element) return false;
+					return element.instanceOf(HTMLInputElement) || element.isContentEditable;
+				},
+			});
 			const field = activeDocument.activeElement;
-			// The name of a new folder is no field, and is selected already.
+			// The name of a new folder is no input, and is selected already.
 			if (field?.instanceOf(HTMLInputElement)) field.select();
 			return lib.commitComposition({ text: typedText });
 		},
