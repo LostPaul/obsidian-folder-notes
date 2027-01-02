@@ -42,7 +42,6 @@ export class FrontMatterTitlePluginHandler {
 	app!: App;
 	api: ApiInterface | null = null;
 	deffer: DeferInterface | null = null;
-	modifiedFolders: Map<string, TFolder> = new Map();
 	eventRef: ListenerRef<'manager:update'> | null = null;
 	dispatcher: EventDispatcherInterface<Events> | null = null;
 	/**
@@ -171,11 +170,6 @@ export class FrontMatterTitlePluginHandler {
 		isEvent: boolean,
 	): void {
 		folder.newName = title;
-		if (title) {
-			this.modifiedFolders.set(folder.path, folder);
-		} else {
-			this.modifiedFolders.delete(folder.path);
-		}
 		if (!data.pathOnly) {
 			const canRetry = (): boolean => !this.disposed && folder.newName === title;
 			void this.plugin.changeFolderNameInExplorer(folder, title, canRetry);
@@ -243,13 +237,6 @@ export class FrontMatterTitlePluginHandler {
 			title = this.resolveTitle(path);
 		}
 		return title;
-	}
-
-	async getNewFolderName(folder: TFolder): Promise<string | null> {
-		const modifiedFolder = this.modifiedFolders.get(folder.path);
-		if (modifiedFolder) return modifiedFolder.newName;
-		const folderNote = getFolderNote(this.plugin, folder.path);
-		return folderNote ? this.resolveTitle(folderNote.path) : null;
 	}
 
 	async getNewFileName(file: TFile): Promise<string | null> {

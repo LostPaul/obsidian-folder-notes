@@ -364,7 +364,7 @@ describe('the titles of Front Matter Title', () => {
 	});
 
 	it('come back also if one folder has no path', async () => {
-		const { explorer, titles } = await createTitledPlugin();
+		const { explorer, plugin, titles } = await createTitledPlugin();
 		const brokenEl = createFolderEl('Broken');
 		brokenEl.firstElementChild!.removeAttribute('data-path');
 		explorer.containerEl.prepend(brokenEl);
@@ -373,9 +373,12 @@ describe('the titles of Front Matter Title', () => {
 		await flush();
 
 		titles['Garden/Garden.md'] = 'My garden';
+		const update = vi.spyOn(plugin.fmtpHandler!, 'fmptUpdateFolderName');
 		await vi.advanceTimersByTimeAsync(1000);
 
 		expect(explorer.getTitleEl('Garden').textContent).toBe('My garden');
+		expect(new Set(update.mock.calls.map(([data]) => (data as { path: string }).path)))
+			.toEqual(new Set(['Garden', 'Garden/Plants', 'Tools']));
 	});
 
 	it.each([

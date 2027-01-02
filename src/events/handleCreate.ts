@@ -79,13 +79,11 @@ async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin):
 	let openFile = plugin.settings.autoCreateFocusFiles;
 
 	const attachmentFolderPath = plugin.app.vault.getConfig('attachmentFolderPath') as string;
-	const cleanAttachmentFolderPath = attachmentFolderPath?.replace('./', '') || '';
-	const attachmentsAreInRootFolder = attachmentFolderPath === './' || attachmentFolderPath === '';
+	const isAttachmentFolder = attachmentFolderPath?.replace('./', '') === folder.name;
 	void addCSSClassToFileExplorerEl(folder.path, 'fn-empty-folder', false, plugin);
 
-	if (!plugin.settings.autoCreateForAttachmentFolder) {
-		if (!attachmentsAreInRootFolder && cleanAttachmentFolderPath === folder.name) return;
-	} else if (!attachmentsAreInRootFolder && cleanAttachmentFolderPath === folder.name) {
+	if (isAttachmentFolder) {
+		if (!plugin.settings.autoCreateForAttachmentFolder) return;
 		openFile = false;
 	}
 
