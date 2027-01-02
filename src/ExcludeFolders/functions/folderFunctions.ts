@@ -79,21 +79,13 @@ function applyWhitelistOverrides(
 	whitelisted: WhitelistedFolder | WhitelistedPattern,
 ): Partial<ExcludedFolder> {
 	const out: Partial<ExcludedFolder> = { ...excluded };
-	if (out.disableAutoCreate !== undefined) {
-		out.disableAutoCreate = !whitelisted.enableAutoCreate;
-	}
-	if (out.disableFolderNote !== undefined) {
-		out.disableFolderNote = !whitelisted.enableFolderNote;
-	}
-	if (out.disableSync !== undefined) {
-		out.disableSync = !whitelisted.enableSync;
-	}
+	out.disableAutoCreate = !whitelisted.enableAutoCreate;
+	out.disableFolderNote = !whitelisted.enableFolderNote;
+	out.disableSync = !whitelisted.enableSync;
 	if (whitelisted.disableCollapsing) {
 		out.enableCollapsing = false;
 	}
-	if (out.excludeFromFolderOverview !== undefined) {
-		out.excludeFromFolderOverview = !whitelisted.showInFolderOverview;
-	}
+	out.excludeFromFolderOverview = !whitelisted.showInFolderOverview;
 	out.showFolderNote = !whitelisted.hideInFileExplorer;
 	return out;
 }

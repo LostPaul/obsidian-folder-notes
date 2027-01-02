@@ -8,6 +8,7 @@ import type FolderNotesPlugin from '../../src/main';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
 import { WhitelistedFolder } from '../../src/ExcludeFolders/WhitelistFolder';
 import { refreshAllFolderStyles } from '../../src/functions/styleFunctions';
+import { DEFAULT_SETTINGS } from '../../src/settings/SettingsTab';
 import { FOLDER_OVERVIEW_VIEW } from '../../src/obsidian-folder-overview/src/view';
 import { FvIndexDB } from '../../src/obsidian-folder-overview/src/utils/IndexDB';
 import { FolderOverviewSettings } from '../../src/obsidian-folder-overview/src/modals/Settings';
@@ -108,6 +109,26 @@ describe('startup', () => {
 		await load(plugin);
 
 		expect(plugin.settings.settingsTab).toBe(settingsTab);
+	});
+
+	it('uses the default settings after the installation', async () => {
+		const plugin = createPlugin();
+		vi.spyOn(plugin, 'loadData').mockResolvedValue(null);
+
+		await plugin.loadSettings();
+
+		expect(plugin.settings).toEqual({ ...DEFAULT_SETTINGS, oldFolderNoteName: '{{folder_name}}' });
+	});
+
+	it.each([
+		['the name used before', 'index', 'index'],
+		['the current name if there is no other', undefined, 'note'],
+	])('remembers %s, for "Rename existing folder notes"', async (_, oldFolderNoteName, expected) => {
+		const plugin = createPlugin({}, { folderNoteName: 'note', oldFolderNoteName });
+
+		await load(plugin);
+
+		expect(plugin.settings.oldFolderNoteName).toBe(expected);
 	});
 
 	it('makes the API and the commands available before the layout is ready', async () => {
@@ -418,7 +439,10 @@ describe('a click on a folder in the file explorer', () => {
 		click(doc.body);
 		expect(handle).toHaveBeenCalledOnce();
 
+		const removeChild = vi.spyOn(plugin, 'removeChild');
 		plugin.app.workspace.trigger('window-close', { doc }, window);
+		plugin.app.workspace.trigger('window-close', { doc }, window);
+		expect(removeChild).toHaveBeenCalledOnce();
 		click(doc.body);
 		expect(handle).toHaveBeenCalledOnce();
 		expect([...doc.body.classList]).toEqual([]);
@@ -429,12 +453,15 @@ describe('the page preview of a folder note', () => {
 	const CTRL = { key: 'Control', ctrlKey: true };
 
 	/** Presses keys while the pointer is over a folder, and returns what the previews were opened with. */
-	async function press(folder: string | null, keys: KeyboardEventInit[]): Promise<object[]> {
+	async function press(
+		folder: string | null, keys: KeyboardEventInit[], prepare?: (titleEl: HTMLElement) => void,
+	): Promise<object[]> {
 		const plugin = createPlugin(files);
 		const explorer = createFileExplorer(plugin);
 		await start(plugin);
 		const trigger = vi.spyOn(plugin.app.workspace, 'trigger');
 		plugin.hoveredElement = folder ? explorer.getTitleEl(folder) : null;
+		if (plugin.hoveredElement) prepare?.(plugin.hoveredElement);
 		plugin.mouseEvent = new MouseEvent('pointerover');
 
 		keys.forEach((key) => window.dispatchEvent(new KeyboardEvent('keydown', key)));
@@ -457,6 +484,10 @@ describe('the page preview of a folder note', () => {
 		['if the pointer is not over a folder', null, CTRL],
 	])('does not open %s', async (_, folder, key) => {
 		expect(await press(folder, [key])).toEqual([]);
+	});
+
+	it('does not open if Obsidian has drawn the folder again under the pointer', async () => {
+		expect(await press('Garden', [CTRL], (titleEl) => titleEl.remove())).toEqual([]);
 	});
 });
 
@@ -731,6 +762,14 @@ describe('dragging a folder into a note', () => {
 			await start(plugin);
 			const clipboard = await openWithClipboard(plugin);
 			plugin.app.workspace.trigger('layout-change');
+			return clipboard;
+		}],
+		['in a tab that is not loaded yet, before', async (plugin: FolderNotesPlugin): Promise<Clipboard> => {
+			const leaf = plugin.app.workspace.getLeaf('tab');
+			await leaf.openFile(getFile(plugin, 'Garden/Garden.md'));
+			Object.assign(leaf.view, { editMode: undefined });
+			const clipboard = await openWithClipboard(plugin);
+			await start(plugin);
 			return clipboard;
 		}],
 	])('inserts a link to its folder note, if the first note was opened %s the start', async (_, open) => {
@@ -1061,7 +1100,46 @@ describe('the folder overview', () => {
 	});
 });
 
+it('opening the folder overview does nothing if Obsidian has no sidebar for it', async () => {
+	const plugin = createPlugin(files);
+	await start(plugin);
+	vi.spyOn(plugin.app.workspace, 'getRightLeaf').mockReturnValue(null);
+	const revealLeaf = vi.spyOn(plugin.app.workspace, 'revealLeaf');
+
+	await plugin.activateOverviewView();
+
+	expect(revealLeaf).not.toHaveBeenCalled();
+});
+
+describe('changeFolderNameInPath', () => {
+	it.each([['My garden', 'My garden'], [null, 'Garden']])('shows the title %s as %s', async (title, expected) => {
+		const plugin = createPlugin(files);
+		const garden = plugin.app.vault.getFolderByPath('Garden')!;
+		garden.newName = title;
+		const breadcrumb = createSpan({ text: 'Old title' });
+
+		await plugin.changeFolderNameInPath(garden, breadcrumb);
+
+		expect(breadcrumb.textContent).toBe(expected);
+		expect(breadcrumb.getAttribute('old-name')).toBe('Garden');
+		expect(breadcrumb.dataset.path).toBe('Garden');
+	});
+});
+
 describe('updateAllBreadcrumbs', () => {
+	it('leaves the path alone if titles are not shown there', () => {
+		const plugin = createPlugin(files);
+		plugin.settings.frontMatterTitle.path = false;
+		plugin.app.vault.getFolderByPath('Garden')!.newName = 'My garden';
+		const breadcrumb = document.body.createSpan({
+			cls: 'view-header-breadcrumb', text: 'Garden', attr: { 'data-path': 'Garden' },
+		});
+
+		plugin.updateAllBreadcrumbs();
+
+		expect(breadcrumb.textContent).toBe('Garden');
+	});
+
 	it('shows the names of the folders again when the titles are turned off', () => {
 		const plugin = createPlugin(files);
 		for (const path of ['Garden', 'Missing', null]) {
@@ -1108,6 +1186,17 @@ describe('changeFolderNameInExplorer', () => {
 		await plugin.changeFolderNameInExplorer(plugin.app.vault.getFolderByPath('Garden')!, 'My garden');
 
 		expect([titleEl.textContent, titleEl.getAttribute('old-name')]).toEqual([name, oldName]);
+	});
+
+	it('leaves a folder alone whose name is not drawn yet', async () => {
+		const plugin = createPlugin(files);
+		const explorer = createFileExplorer(plugin);
+		const rowEl = explorer.getTitleEl('Garden').parentElement!;
+		rowEl.empty();
+
+		await plugin.changeFolderNameInExplorer(plugin.app.vault.getFolderByPath('Garden')!, 'My garden');
+
+		expect(rowEl.textContent).toBe('');
 	});
 
 	it.each([

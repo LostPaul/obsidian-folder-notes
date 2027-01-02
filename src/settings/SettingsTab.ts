@@ -416,7 +416,7 @@ export class SettingsTab extends PluginSettingTab {
 
 						newPath = `${folderNote.parent?.path}/${newFolderNoteName}.${folderNote.extension}`;
 					}
-				} else if (this.plugin.settings.storageLocation === 'insideFolder') {
+				} else {
 					newPath = `${folder.path}/${newFolderNoteName}.${folderNote.extension}`;
 				}
 
@@ -444,7 +444,7 @@ export class SettingsTab extends PluginSettingTab {
 							newPath = `${getFolderPathFromString(file.path)}/${folderNote.name}`;
 						}
 						moves.push({ folderNote, newPath });
-					} else if (this.plugin.settings.storageLocation === 'insideFolder') {
+					} else {
 						if (getFolderPathFromString(folderNote.path) === file.path) {
 							return;
 						}

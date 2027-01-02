@@ -144,6 +144,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+it('the settings of a pattern from before "Include subfolders" show it as off', () => {
+	openRuleDialog('an excluded pattern', { includeSubfolders: undefined });
+
+	expect(getToggle('Include subfolders').hasClass('is-enabled')).toBe(false);
+});
+
 describe.each(Object.entries(DIALOGS))('the settings of %s', (dialogName, { toggles, folderNotesOn }) => {
 	it('have a toggle for each property', () => {
 		openRuleDialog(dialogName);

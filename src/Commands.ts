@@ -61,9 +61,8 @@ export class Commands {
 				const file = this.app.workspace.getActiveFile();
 				if (!(file instanceof TFile)) return false;
 				const folder = file.parent;
-				if (!folder || !(folder instanceof TFolder)) return false;
 				// Only show if file is NOT in the root folder
-				if (folder.path === '' || folder.path === '/') return false;
+				if (!folder || folder.path === '' || folder.path === '/') return false;
 				const folderNote = getFolderNote(this.plugin, folder.path);
 				if (folderNote instanceof TFile && folderNote === file) return false;
 				if (checking) return true;
@@ -88,8 +87,7 @@ export class Commands {
 				const file = this.app.workspace.getActiveFile();
 				if (!(file instanceof TFile)) return false;
 				const folder = file.parent;
-				if (!(folder instanceof TFolder)) return false;
-				if (folder.path === '' || folder.path === '/') return false;
+				if (!folder || folder.path === '' || folder.path === '/') return false;
 				if (hasFolderNote(this.plugin, folder.path)) return false;
 				if (checking) return true;
 				void createFolderNote(this.plugin, folder.path, true, '.md', false);
@@ -105,8 +103,7 @@ export class Commands {
 					const file = this.app.workspace.getActiveFile();
 					if (!(file instanceof TFile)) return false;
 					const folder = file.parent;
-					if (!(folder instanceof TFolder)) return false;
-					if (folder.path === '' || folder.path === '/') return false;
+					if (!folder || folder.path === '' || folder.path === '/') return false;
 					if (hasFolderNote(this.plugin, folder.path)) return false;
 					if (checking) return true;
 					void createFolderNote(this.plugin, folder.path, true, '.' + fileType, false);
@@ -141,8 +138,7 @@ export class Commands {
 				const file = this.app.workspace.getActiveFile();
 				if (!(file instanceof TFile)) return false;
 				const folder = file.parent;
-				if (!(folder instanceof TFolder)) return false;
-				const folderNote = getFolderNote(this.plugin, folder.path);
+				const folderNote = folder && getFolderNote(this.plugin, folder.path);
 				if (!(folderNote instanceof TFile)) return false;
 				if (checking) return true;
 				void deleteFolderNote(this.plugin, folderNote, true);
@@ -171,8 +167,7 @@ export class Commands {
 				const file = this.app.workspace.getActiveFile();
 				if (!(file instanceof TFile)) return false;
 				const folder = file.parent;
-				if (!(folder instanceof TFolder)) return false;
-				const folderNote = getFolderNote(this.plugin, folder.path);
+				const folderNote = folder && getFolderNote(this.plugin, folder.path);
 				if (!(folderNote instanceof TFile)) return false;
 				if (checking) return true;
 				void openFolderNote(this.plugin, folderNote);
@@ -298,12 +293,11 @@ export class Commands {
 						const folderNote = getFolderNote(this.plugin, folder.path);
 						const excludedFolder = getExcludedFolder(this.plugin, folder.path, true);
 						if (folderNote?.path === file.path && !excludedFolder?.detached) { return; }
-					} else if (file.parent instanceof TFolder) {
+					} else {
 						folder = file.parent;
 					}
 				}
 
-				// eslint-disable-next-line complexity -- one branch per menu item
 				const addFolderNoteActions = (folderMenu: Menu): void => {
 					if (file instanceof TFile) {
 						folderMenu.addItem((item) => {
@@ -312,17 +306,15 @@ export class Commands {
 							item.onClick(() => this.makeFolderForFile(file));
 						});
 
-						if (!(folder instanceof TFolder)) return;
-
-						if (folder.path === '' || folder.path === '/') return;
+						const parentFolder = folder;
+						if (!(parentFolder instanceof TFolder) || parentFolder.isRoot()) return;
 
 						folderMenu.addItem((item) => {
-							item.setTitle(`Turn into folder note for ${folder?.name}`);
+							item.setTitle(`Turn into folder note for ${parentFolder.name}`);
 							item.setIcon('edit');
 							item.onClick(() => {
-								if (!folder || !(folder instanceof TFolder)) return;
-								const folderNote = getFolderNote(this.plugin, folder.path);
-								void turnIntoFolderNote(this.plugin, file, folder, folderNote);
+								const folderNote = getFolderNote(this.plugin, parentFolder.path);
+								void turnIntoFolderNote(this.plugin, file, parentFolder, folderNote);
 							});
 						});
 					}
@@ -393,8 +385,6 @@ export class Commands {
 							new Notice('Successfully excluded folder from folder notes');
 						});
 					});
-
-					if (!(file instanceof TFolder)) return;
 
 					const folderNote = getFolderNote(this.plugin, file.path);
 

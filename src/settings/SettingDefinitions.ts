@@ -135,6 +135,7 @@ function renderFolderNoteName(tab: SettingsTab, setting: Setting): void {
 				if (value.trim() === '') return;
 				plugin.settings.folderNoteName = value;
 				await tab.save();
+				/* v8 ignore else -- Only Obsidian 1.13 and later draws this setting. */
 				if (requireApiVersion('1.13.0')) tab.refreshDomState();
 			}))
 		.addButton((button) => button
@@ -153,7 +154,7 @@ function renderFolderNoteName(tab: SettingsTab, setting: Setting): void {
 
 function renderSupportedFileTypes(tab: SettingsTab, setting: Setting): void {
 	const { plugin } = tab;
-	const list = new ListComponent(setting.settingEl, plugin.settings.supportedFileTypes || [], ['md', 'canvas']);
+	const list = new ListComponent(setting.settingEl, plugin.settings.supportedFileTypes, ['md', 'canvas']);
 	list.on('update', (values: unknown) => {
 		plugin.settings.supportedFileTypes = values as string[];
 		normalizeFolderNoteType(tab);

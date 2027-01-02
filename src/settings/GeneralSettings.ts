@@ -11,7 +11,6 @@ import RenameFolderNotesModal from './modals/RenameFns';
 
 let debounceTimer: number | undefined;
 
-// eslint-disable-next-line complexity -- renders every general setting in one pass
 export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	const containerEl = settingsTab.settingsPage;
 	const showsTabTitleSetting = !settingsTab.plugin.settings.folderNoteName.includes('{{folder_name}}');
@@ -128,7 +127,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 	setting0.setDesc(desc0);
 	const list = new ListComponent(
 		setting0.settingEl,
-		settingsTab.plugin.settings.supportedFileTypes || [],
+		settingsTab.plugin.settings.supportedFileTypes,
 		['md', 'canvas'],
 	);
 	list.on('update', (values: unknown) => {
@@ -232,12 +231,9 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 				.setButtonText('Switch')
 				.setCta()
 				.onClick(async () => {
-					let oldStorageLocation = settingsTab.plugin.settings.storageLocation;
-					if (settingsTab.plugin.settings.storageLocation === 'parentFolder') {
-						oldStorageLocation = 'insideFolder';
-					} else if (settingsTab.plugin.settings.storageLocation === 'insideFolder') {
-						oldStorageLocation = 'parentFolder';
-					}
+					const oldStorageLocation = settingsTab.plugin.settings.storageLocation === 'parentFolder'
+						? 'insideFolder'
+						: 'parentFolder';
 					new BackupWarningModal(
 						settingsTab.plugin,
 						'Switch storage location',
