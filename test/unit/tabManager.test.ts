@@ -72,6 +72,20 @@ describe('the tab title of a folder note with a fixed name', () => {
 });
 
 describe('the tab title of a note that is not a folder note', () => {
+	it('stays in a tab whose file is gone', async () => {
+		const plugin = createPlugin(files, { folderNoteName: 'index' });
+		const getTitles = await openTabs(plugin, ['Garden/Plants.md', 'Garden/index.md']);
+		const [goneLeaf] = plugin.app.workspace.getLeavesOfType('markdown');
+		Object.assign(goneLeaf.view, { file: null });
+
+		plugin.tabManager.updateTab('Garden');
+		expect(getTitles()).toEqual(['Plants', 'Garden']);
+		plugin.tabManager.resetTabs();
+		expect(getTitles()).toEqual(['Plants', 'index']);
+		plugin.tabManager.updateTabs();
+		expect(getTitles()).toEqual(['Plants', 'Garden']);
+	});
+
 	it('stays if its name only looks like the name of a folder note', async () => {
 		const paths = ['Garden/Note Garden.md', 'Garden/Note Rose.md'];
 		const plugin = createPlugin(

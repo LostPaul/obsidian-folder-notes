@@ -50,7 +50,7 @@ export const SETTING_EFFECTS: Record<string, SettingEffect> = {
 			tab.plugin.tabManager.resetTabs();
 		}
 	},
-	'storageLocation': (tab) => refreshAllFolderStyles(true, tab.plugin),
+	'storageLocation': (tab) => refreshAllFolderStyles(tab.plugin),
 	'hideFolderNote': bodyClass('hide-folder-note'),
 	'!stopWhitespaceCollapsing': bodyClass('fn-whitespace-stop-collapsing', true),
 	'highlightFolder': bodyClass('disable-folder-highlight', true),

@@ -22,7 +22,7 @@ import {
 	removeCSSClassFromFileExplorerEL,
 	removeActiveFolder,
 	setActiveFolder,
-	updateCSSClassesForFolderNote,
+	updateCSSClassesForFolder,
 } from './styleFunctions';
 import {
 	getFileNameFromPathString,
@@ -243,7 +243,7 @@ export async function turnIntoFolderNote(
 
 export async function openFolderNote(
 	plugin: FolderNotesPlugin,
-	file: TAbstractFile,
+	file: TFile,
 	evt?: MouseEvent,
 ): Promise<void> {
 	const { path } = file;
@@ -263,9 +263,7 @@ export async function openFolderNote(
 	} else {
 		const shouldOpenInNewTab = Keymap.isModEvent(evt) || plugin.settings.openInNewTab;
 		const leaf = plugin.app.workspace.getLeaf(shouldOpenInNewTab);
-		if (file instanceof TFile) {
-			await leaf.openFile(file);
-		}
+		await leaf.openFile(file);
 	}
 }
 
@@ -343,10 +341,9 @@ export function getFolderNote(
 	plugin: FolderNotesPlugin,
 	folderPath: string,
 	storageLocation?: string,
-	file?: TFile,
 	oldFolderNoteName?: string,
 ): TFile | null | undefined {
-	for (const path of getPossiblePaths(plugin, folderPath, storageLocation, file, oldFolderNoteName)) {
+	for (const path of getPossiblePaths(plugin, folderPath, storageLocation, oldFolderNoteName)) {
 		const folderNote = plugin.app.vault.getAbstractFileByPath(path);
 		if (folderNote instanceof TFile) return folderNote;
 	}
@@ -370,13 +367,13 @@ function getPossiblePaths(
 	plugin: FolderNotesPlugin,
 	folderPath: string,
 	storageLocation?: string,
-	file?: TFile,
 	oldFolderNoteName?: string,
 ): string[] {
 	const folder = getFolderInfo(folderPath);
 	if (!folder) return [];
 
-	const fileName = resolveFileName(plugin, folder, file, oldFolderNoteName);
+	const template = oldFolderNoteName ?? plugin.settings.folderNoteName;
+	const fileName = template.replace('{{folder_name}}', () => folder.name);
 	if (!fileName) return [];
 
 	adjustFolderPathForStorage(folder, folderPath, plugin, storageLocation);
@@ -408,7 +405,7 @@ export function detachFolderNote(plugin: FolderNotesPlugin, file: TFile): void {
 	excludedFolder.detached = true;
 	excludedFolder.detachedFilePath = file.path;
 	addExcludedFolder(plugin, excludedFolder);
-	void updateCSSClassesForFolderNote(file.path, plugin);
+	void updateCSSClassesForFolder(folder.path, plugin);
 }
 
 
@@ -417,7 +414,6 @@ export function getFolder(
 	file: TFile,
 	storageLocation?: string,
 ): TFolder | TAbstractFile | null {
-	if (!file) return null;
 	let folderName = extractFolderName(plugin.settings.folderNoteName, file.basename);
 	if (
 		plugin.settings.folderNoteName === file.basename &&
@@ -480,18 +476,6 @@ function getFolderInfo(folderPath: string): { path: string; name: string } | nul
 		path: folderPath,
 		name: getFolderNameFromPathString(folderPath),
 	};
-}
-
-function resolveFileName(
-	plugin: FolderNotesPlugin,
-	folder: { path: string; name: string },
-	file?: TFile,
-	oldFolderNoteName?: string,
-): string | null {
-	const templateName = oldFolderNoteName ?? plugin.settings.folderNoteName;
-	if (!templateName) return null;
-	const nameSource = file ? file.basename : folder.name;
-	return templateName.replace('{{folder_name}}', () => nameSource);
 }
 
 function adjustFolderPathForStorage(

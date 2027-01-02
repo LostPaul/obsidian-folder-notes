@@ -4,7 +4,7 @@ import type FolderNotesPlugin from '../../src/main';
 import { handleRename } from '../../src/events/handleRename';
 import { ExcludedFolder } from '../../src/ExcludeFolders/ExcludeFolder';
 import {
-	refreshAllFolderStyles, setActiveFolder, showFolderNoteInFileExplorer,
+	refreshAllFolderStyles, setActiveFolder, showFolderNoteInFileExplorer, updateCSSClassesForFolder,
 } from '../../src/functions/styleFunctions';
 import { createFileExplorer } from './createFileExplorer';
 import { createPlugin, getFilePaths } from './createPlugin';
@@ -75,7 +75,7 @@ function createMarkingPlugin(...args: Parameters<typeof createPlugin>): {
 	const plugin = createPlugin(...args);
 	const explorer = createFileExplorer(plugin);
 	plugin.app.vault.on('rename', (file, oldPath) => handleRename(file, oldPath, plugin));
-	refreshAllFolderStyles(true, plugin);
+	refreshAllFolderStyles(plugin);
 	return { explorer, plugin };
 }
 
@@ -181,6 +181,24 @@ describe('renaming a folder', () => {
 });
 
 describe('moving a folder', () => {
+	it('moves nothing else if the folder has no folder note', async () => {
+		const plugin = createRenamingPlugin(
+			{ 'Garden/Rose.md': '', 'Rose.md': '', 'Yard/Shed.md': '' }, { storageLocation: 'parentFolder' },
+		);
+
+		await rename(plugin, 'Garden', 'Yard/Garden');
+		await settle();
+
+		expect(getFilePaths(plugin)).toEqual(['Rose.md', 'Yard/Garden/Rose.md', 'Yard/Shed.md']);
+	});
+
+	it('is no error if the folder is deleted before its marks are set again', async () => {
+		const plugin = createPlugin({ 'Garden/Garden.md': '' });
+		await plugin.app.vault.delete(plugin.app.vault.getFolderByPath('Garden')!, true);
+
+		await expect(updateCSSClassesForFolder('Garden', plugin)).resolves.toBeUndefined();
+	});
+
 	it.each([
 		['into another folder', 'Garden', 'Projects/Garden'],
 		['to the top of the vault', 'Projects/Garden', 'Garden'],

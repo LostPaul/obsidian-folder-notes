@@ -3,21 +3,16 @@ import type FolderNotesPlugin from '../main';
 import { getFolderNote, getFolder, deleteFolderNote } from '../functions/folderNoteFunctions';
 import {
 	removeCSSClassFromFileExplorerEL,
-	addCSSClassToFileExplorerEl,
 	hideFolderNoteInFileExplorer,
+	updateOnlyFolderNoteClass,
 } from '../functions/styleFunctions';
 import { getFolderPathFromString } from '../functions/utils';
 import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 
 export function handleDelete(file: TAbstractFile, plugin: FolderNotesPlugin): void {
-	const folder = plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(file.path));
-	if (folder instanceof TFolder) {
-		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
-		} else {
-			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
-		}
-	}
+	updateOnlyFolderNoteClass(
+		plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(file.path)), plugin,
+	);
 
 	if (file instanceof TFile) {
 		const folderNoteFolder = getFolder(plugin, file);

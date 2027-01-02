@@ -62,9 +62,7 @@ export class ListComponent {
 			const parser = new DOMParser();
 			const svgDoc = parser.parseFromString(svg, 'image/svg+xml');
 			const svgNode = svgDoc.documentElement;
-			if (svgNode) {
-				svgElement.appendChild(activeDocument.importNode(svgNode, true));
-			}
+			svgElement.appendChild(activeDocument.importNode(svgNode, true));
 			removeSpan.onClickEvent(() => {
 				this.removeValue(value);
 				span.remove();
@@ -86,9 +84,7 @@ export class ListComponent {
 		const parser = new DOMParser();
 		const svgDoc = parser.parseFromString(svg, 'image/svg+xml');
 		const svgNode = svgDoc.documentElement;
-		if (svgNode) {
-			svgElement.appendChild(activeDocument.importNode(svgNode, true));
-		}
+		svgElement.appendChild(activeDocument.importNode(svgNode, true));
 		resetButton.onClickEvent(() => {
 			this.setValues(this.defaultValues);
 		});

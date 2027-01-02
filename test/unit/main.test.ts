@@ -872,7 +872,7 @@ describe('the mark of a folder that has only a folder note', () => {
 		const plugin = createPlugin(contents, settings);
 		plugin.app.vault.setConfig('attachmentFolderPath', attachmentFolderPath);
 		const explorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		const classes = [...explorer.getClasses('Garden'), ...explorer.getParentClasses('Garden')];
 		return ['fn-empty-folder', 'only-has-folder-note', 'fn-has-attachment-folder'].filter((name) => classes.includes(name));
 	}

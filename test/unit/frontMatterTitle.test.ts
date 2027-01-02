@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TFolder } from 'obsidian';
 import { FrontMatterTitlePluginHandler } from '../../src/events/FrontMatterTitle';
 import type FolderNotesPlugin from '../../src/main';
 import { createFileExplorer } from './createFileExplorer';
@@ -37,10 +36,6 @@ function createBreadcrumb(path: string): HTMLElement {
 	return document.body.createSpan({
 		cls: 'view-header-breadcrumb', text: path.split('/').pop(), attr: { 'data-path': path },
 	});
-}
-
-function getFolder(plugin: FolderNotesPlugin, path: string): TFolder {
-	return plugin.app.vault.getFolderByPath(path)!;
 }
 
 describe('starting the Front Matter Title integration', () => {
@@ -137,6 +132,39 @@ describe('starting the Front Matter Title integration', () => {
 		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
 	});
 
+	it('keeps the names if Front Matter Title offers nothing', async () => {
+		const plugin = createPlugin(files);
+		enableFrontMatterTitle(plugin, { 'Garden/Garden.md': 'My garden' }, { getApi: () => null });
+		const logError = vi.spyOn(console, 'error').mockReturnValue();
+		const explorer = createFileExplorer(plugin);
+
+		plugin.fmtpHandler = new FrontMatterTitlePluginHandler(plugin);
+		await settle();
+
+		expect(logError).not.toHaveBeenCalled();
+		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
+	});
+
+	it('stops if it is turned off before Front Matter Title has loaded', async () => {
+		const plugin = createPlugin(files);
+		let finishLoading = (): void => undefined;
+		const frontMatterTitle = enableFrontMatterTitle(plugin, { 'Garden/Garden.md': 'My garden' }, {
+			isPluginReady: () => false,
+			awaitPlugin: () => new Promise((resolve) => {
+				finishLoading = resolve;
+			}),
+		});
+		const explorer = createFileExplorer(plugin);
+		const handler = new FrontMatterTitlePluginHandler(plugin);
+
+		handler.deleteEvent();
+		finishLoading();
+		await settle();
+
+		expect(frontMatterTitle.hasListeners()).toBe(false);
+		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
+	});
+
 	it('logs why it could not start', async () => {
 		const plugin = createPlugin(files);
 		const error = new Error('broken');
@@ -193,6 +221,21 @@ describe('a title that changes', () => {
 		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
 	});
 
+	it.each([
+		['a folder', 'Garden', '{{folder_name}}'],
+		['a file that is gone', 'Garden/Tulip.md', '{{folder_name}}'],
+		['a file whose name is no folder note name', 'Garden/Rose.md', '{{folder_name}} note'],
+	])('is ignored for %s', async (_, path, folderNoteName) => {
+		const { explorer, frontMatterTitle, handler, plugin } = await startIntegration({});
+		plugin.settings.folderNoteName = folderNoteName;
+
+		frontMatterTitle.titles[path] = 'My title';
+		await handler.fmptUpdateFileName({ id: '', result: true, path, pathOnly: false }, true);
+		await settle();
+
+		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
+	});
+
 	it('stays while Front Matter Title has no title for a moment', async () => {
 		const { explorer, frontMatterTitle } = await startIntegration({ 'Garden/Garden.md': 'My garden' });
 
@@ -207,18 +250,13 @@ describe('a title that changes', () => {
 	});
 
 	it('gives way to the name of the folder once it is removed', async () => {
-		const { explorer, frontMatterTitle, handler, plugin } = await startIntegration(
-			{ 'Garden/Garden.md': 'My garden' },
-		);
-		const garden = getFolder(plugin, 'Garden');
-		expect(await handler.getNewFolderName(garden)).toBe('My garden');
+		const { explorer, frontMatterTitle } = await startIntegration({ 'Garden/Garden.md': 'My garden' });
 
 		delete frontMatterTitle.titles['Garden/Garden.md'];
 		frontMatterTitle.announce('Garden/Garden.md');
 		await settle();
 
 		expect(getTitles(explorer)).toEqual(['Garden', 'Plants', 'Tools']);
-		expect(await handler.getNewFolderName(garden)).toBeNull();
 	});
 });
 
@@ -252,6 +290,35 @@ describe('stopping the Front Matter Title integration', () => {
 		await settle();
 
 		expect(getTitles(explorer)).toEqual(['My garden', 'Plants', 'Tools']);
+	});
+
+	it('leaves the file explorer to the instance that replaced it', async () => {
+		const { explorer, handler, plugin } = await startIntegration({ 'Garden/Garden.md': 'My garden' });
+		plugin.settings.frontMatterTitle.enabled = false;
+		handler.deleteEvent();
+
+		await handler.fmptUpdateFileName(
+			{ id: '', result: false, path: 'Garden/Garden.md', pathOnly: false }, false,
+		);
+		await settle();
+
+		expect(getTitles(explorer)[0]).toBe('My garden');
+	});
+
+	it('leaves the path above a note alone if the setting is turned off during an update', async () => {
+		const { frontMatterTitle, handler, plugin } = await startIntegration(
+			{ 'Garden/Garden.md': 'My garden' },
+		);
+		delete frontMatterTitle.titles['Garden/Garden.md'];
+		const update = handler.updateAllFolderNames();
+		await vi.advanceTimersByTimeAsync(100);
+
+		plugin.settings.frontMatterTitle.enabled = false;
+		const breadcrumb = createBreadcrumb('Garden');
+		await settle();
+		await update;
+
+		expect(breadcrumb.textContent).toBe('Garden');
 	});
 
 	it('gives up on a title that is missing', async () => {
@@ -332,14 +399,10 @@ describe('updating a single folder', () => {
 });
 
 describe('asking for a title', () => {
-	it('gives the title of a file, and of a folder by its folder note', async () => {
-		const { handler, plugin, frontMatterTitle } = await startIntegration({ 'Tools/Rake.md': 'My rake' });
-		// Not announced, so the handler has not kept it.
-		frontMatterTitle.titles['Garden/Garden.md'] = 'My garden';
+	it('gives the title of a file', async () => {
+		const { handler, plugin } = await startIntegration({ 'Tools/Rake.md': 'My rake' });
 		const rake = plugin.app.vault.getFileByPath('Tools/Rake.md')!;
 
 		expect(await handler.getNewFileName(rake)).toBe('My rake');
-		expect(await handler.getNewFolderName(getFolder(plugin, 'Garden'))).toBe('My garden');
-		expect(await handler.getNewFolderName(getFolder(plugin, 'Tools'))).toBeNull();
 	});
 });

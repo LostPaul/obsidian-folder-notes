@@ -111,7 +111,7 @@ describe.each(VERSIONS)('the settings in Obsidian %s', (version) => {
 	it('draw the marks in the file explorer again for another storage location', async () => {
 		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Shed/Tools.md': '', 'Shed.md': '' });
 		const explorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		const getMarked = (): string[] => ['Garden', 'Garden/Garden.md', 'Shed', 'Shed.md'].filter((path) =>
 			explorer.getClasses(path).some((cls) => ['has-folder-note', 'is-folder-note'].includes(cls)));
 		const page = open(plugin, version);
@@ -127,7 +127,7 @@ describe.each(VERSIONS)('the settings in Obsidian %s', (version) => {
 	it('draw the marks in the file explorer again once they are closed, and after each later change', async () => {
 		const plugin = createPlugin({ 'Garden/Garden.md': '', 'Shed/index.md': '' });
 		const explorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		const getMarked = (): string[] => ['Garden/Garden.md', 'Shed/index.md'].filter((path) =>
 			explorer.getClasses(path).includes('is-folder-note'));
 		const page = open(plugin, version);
