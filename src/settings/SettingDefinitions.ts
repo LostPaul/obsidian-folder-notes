@@ -19,7 +19,7 @@ import {
 	addExcludedFolder, deleteExcludedFolder, updateExcludedFolder,
 } from '../ExcludeFolders/functions/folderFunctions';
 import { deletePattern, updatePattern } from '../ExcludeFolders/functions/patternFunctions';
-import { RULE_ORDER_HELP } from '../ExcludeFolders/functions/ruleFunctions';
+import { moveRule, RULE_ORDER_HELP } from '../ExcludeFolders/functions/ruleFunctions';
 import ExcludedFolderSettings from '../ExcludeFolders/modals/ExcludeFolderSettings';
 import PatternSettings from '../ExcludeFolders/modals/PatternSettings';
 import WhitelistedFoldersSettings from '../ExcludeFolders/modals/WhitelistedFoldersSettings';
@@ -561,14 +561,8 @@ function renderExcludedPattern(tab: SettingsTab, setting: Setting, pattern: Excl
 }
 
 function reorderExcludedFolders(tab: SettingsTab, oldIndex: number, newIndex: number): void {
-	const visible = visibleExcludedFolders(tab);
-	const slots = visible.map((folder) => folder.position);
-	const [moved] = visible.splice(oldIndex, 1);
-	visible.splice(newIndex, 0, moved);
-	visible.forEach((folder, index) => {
-		folder.position = slots[index];
-	});
-	tab.plugin.settings.excludeFolders.sort((a, b) => a.position - b.position);
+	const { excludeFolders } = tab.plugin.settings;
+	moveRule(excludeFolders, visibleExcludedFolders(tab)[oldIndex], newIndex - oldIndex);
 	void tab.plugin.saveSettings(true);
 	tab.refresh();
 }

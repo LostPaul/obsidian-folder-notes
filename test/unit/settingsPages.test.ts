@@ -694,6 +694,17 @@ describe('the excluded folders in Obsidian 1.13', () => {
 		expect(await getSavedRules()).toEqual(expected.map((rule, position) => [rule, position]));
 	});
 
+	it('can be dragged if two of them have the same position', async () => {
+		const { plugin, page, getSavedRules } = openRules('Garden', 'x*', 'Yard');
+		plugin.settings.excludeFolders.forEach((rule) => { rule.position = 2; });
+		page.settingsTab.refresh();
+
+		getRuleList(page).onReorder!(2, 1);
+		await settle();
+
+		expect(await getSavedRules()).toEqual([['Garden', 0], ['Yard', 1], ['x*', 2]]);
+	});
+
 	it('keep the position of a hidden one when they are dragged', async () => {
 		const { plugin, page, getSavedRules } = openRules('Garden', 'Attic', 'Yard');
 		plugin.settings.excludeFolders[1].hideInSettings = true;

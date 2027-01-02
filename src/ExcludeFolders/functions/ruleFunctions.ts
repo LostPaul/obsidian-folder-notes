@@ -19,3 +19,26 @@ export function coversPath(rule: PathRule, path: string): boolean {
 export function sortByPosition<T extends { position: number }>(rules: T[]): T[] {
 	return [...rules].sort((a, b) => a.position - b.position);
 }
+
+interface ListedRule {
+	position: number;
+	hideInSettings: boolean;
+}
+
+/**
+ * Moves a rule up (a negative offset) or down in the list that the settings show. A rule that they don't show keeps its
+ * place. All rules are numbered again, because their positions can have gaps, or be the same for two of them.
+ */
+export function moveRule<T extends ListedRule>(rules: T[], rule: T, offset: number): void {
+	const sorted = sortByPosition(rules);
+	const shown = sorted.filter((listedRule) => !listedRule.hideInSettings);
+	const oldIndex = shown.indexOf(rule);
+	// The first rule can't go further up. `splice()` itself stops at the end.
+	const newIndex = Math.max(oldIndex + offset, 0);
+	const places = shown.map((listedRule) => sorted.indexOf(listedRule));
+	shown.splice(oldIndex, 1);
+	shown.splice(newIndex, 0, rule);
+	shown.forEach((listedRule, index) => { sorted[places[index]] = listedRule; });
+	sorted.forEach((listedRule, position) => { listedRule.position = position; });
+	rules.sort((a, b) => a.position - b.position);
+}

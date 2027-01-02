@@ -3,7 +3,8 @@ import { Setting } from 'obsidian';
 import type WhitelistedFoldersSettings from '../modals/WhitelistedFoldersSettings';
 import WhitelistPatternSettings from '../modals/WhitelistPatternSettings';
 import type { WhitelistedPattern } from '../WhitelistPattern';
-import { addWhitelistedFolder, resyncArray, updateWhitelistedFolder } from './whitelistFolderFunctions';
+import { addWhitelistedFolder, resyncArray } from './whitelistFolderFunctions';
+import { moveRule } from './ruleFunctions';
 
 const REGEX_PREFIX = '{regex}';
 const STAR = '*';
@@ -104,24 +105,8 @@ export function addWhitelistedPatternListItem(
 		cb.setIcon('up-chevron-glyph');
 		cb.setTooltip('Move up');
 		cb.onClick(() => {
-			if (pattern.position === 0) { return; }
-			pattern.position -= 1;
-			updateWhitelistedPattern(plugin, pattern, pattern);
-			const oldPattern = plugin.settings.whitelistFolders.find(
-				(folder) => folder.position === pattern.position,
-			);
-			if (oldPattern) {
-				oldPattern.position += 1;
-				if (oldPattern.type === 'pattern') {
-					updateWhitelistedPattern(
-						plugin,
-						oldPattern,
-						oldPattern,
-					);
-				} else {
-					updateWhitelistedFolder(plugin, oldPattern, oldPattern);
-				}
-			}
+			moveRule(plugin.settings.whitelistFolders, pattern, -1);
+			void plugin.saveSettings(true);
 			dialog.display();
 		});
 	});
@@ -130,27 +115,8 @@ export function addWhitelistedPatternListItem(
 		cb.setIcon('down-chevron-glyph');
 		cb.setTooltip('Move down');
 		cb.onClick(() => {
-			if (pattern.position === plugin.settings.whitelistFolders.length - 1) {
-				return;
-			}
-			pattern.position += 1;
-
-			updateWhitelistedPattern(plugin, pattern, pattern);
-			const oldPattern = plugin.settings.whitelistFolders.find(
-				(folder) => folder.position === pattern.position,
-			);
-			if (oldPattern) {
-				oldPattern.position -= 1;
-				if (oldPattern.type === 'pattern') {
-					updateWhitelistedPattern(
-						plugin,
-						oldPattern,
-						oldPattern,
-					);
-				} else {
-					updateWhitelistedFolder(plugin, oldPattern, oldPattern);
-				}
-			}
+			moveRule(plugin.settings.whitelistFolders, pattern, 1);
+			void plugin.saveSettings(true);
 			dialog.display();
 		});
 	});

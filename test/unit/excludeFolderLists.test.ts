@@ -51,13 +51,13 @@ const CHANGES: [string, string[], (list: RuleList) => Promise<void>][] = [
 	['a deleted pattern', ['Garden'], (list) => list.click(1, 'Delete pattern')],
 ];
 
-function createRuleList(key: RuleListKey, rules: string[]): RuleList {
+function createRuleList(key: RuleListKey, rules: string[], positions = [...rules.keys()]): RuleList {
 	const plugin = createPlugin({ 'Attic/': '', 'Garden/': '', 'Yard/': '' });
 	const { settings } = plugin;
 	const Folder = key === 'excludeFolders' ? ExcludedFolder : WhitelistedFolder;
 	const Pattern = key === 'excludeFolders' ? ExcludePattern : WhitelistedPattern;
 	settings[key] = rules.map((rule, index) =>
-		new (isPattern(rule) ? Pattern : Folder)(rule, index, undefined, plugin)) as never;
+		new (isPattern(rule) ? Pattern : Folder)(rule, positions[index], undefined, plugin)) as never;
 
 	const settingsTab = new SettingsTab(plugin.app, plugin);
 	settingsTab.plugin = plugin;
@@ -153,6 +153,28 @@ describe.each<RuleListKey>(['excludeFolders', 'whitelistFolders'])('the list of 
 
 		expect(list.getStored()).toEqual(expected);
 		expect(list.getPositions()).toEqual([0, 1, 2]);
+	});
+
+	describe.each([
+		['a folder', ['Garden', 'x*', 'Yard']],
+		['a pattern', ['x*', 'Garden', 'Yard']],
+	])('moves %s with one click', (_, rules) => {
+		const [first, second, last] = rules;
+
+		it.each([
+			['there is a gap in the positions', [0, 3, 5]],
+			['two rules have the same position', [2, 2, 2]],
+		])('if %s', async (_case, positions) => {
+			const list = createRuleList(key, rules, positions);
+
+			await list.click(0, 'Move down');
+			expect(list.getShown()).toEqual([second, first, last]);
+			expect(list.getPositions()).toEqual([0, 1, 2]);
+			await list.click(1, 'Move up');
+
+			expect(list.getShown()).toEqual(rules);
+			expect(await list.getSaved()).toEqual(rules);
+		});
 	});
 
 	it('takes over the path of an existing folder, and no other path', async () => {
@@ -290,6 +312,20 @@ describe.each<RuleListKey>(['excludeFolders', 'whitelistFolders'])('the list of 
 });
 
 describe('the list of excludeFolders', () => {
+	it('moves a rule past one that it does not show', async () => {
+		const list = createRuleList('excludeFolders', ['Garden', 'Attic', 'x*']);
+		list.plugin.settings.excludeFolders[1].hideInSettings = true;
+		list.plugin.settingsTab.display();
+
+		await list.click(0, 'Move down');
+		expect(list.getShown()).toEqual(['x*', 'Garden']);
+		expect(list.getStored()).toEqual(['x*', 'Attic', 'Garden']);
+		await list.click(1, 'Move up');
+
+		expect(list.getShown()).toEqual(['Garden', 'x*']);
+		expect(list.getStored()).toEqual(['Garden', 'Attic', 'x*']);
+	});
+
 	it('has no buttons to move a rule on a phone', () => {
 		vi.spyOn(Platform, 'isDesktop', 'get').mockReturnValue(false);
 

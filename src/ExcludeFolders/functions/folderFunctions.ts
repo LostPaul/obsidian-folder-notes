@@ -7,13 +7,12 @@ import { FolderSuggest } from '../../suggesters/FolderSuggester';
 import type { SettingsTab } from '../../settings/SettingsTab';
 import ExcludedFolderSettings from '../modals/ExcludeFolderSettings';
 import {
-	updatePattern,
 	getExcludedFoldersByPattern,
 	getExcludedFoldersByAncestorPattern,
 	addExcludePatternListItem,
 } from './patternFunctions';
 import { getWhitelistedFolder } from './whitelistFolderFunctions';
-import { coversPath, sortByPosition } from './ruleFunctions';
+import { coversPath, moveRule, sortByPosition } from './ruleFunctions';
 import type { WhitelistedFolder } from '../WhitelistFolder';
 import type { WhitelistedPattern } from '../WhitelistPattern';
 
@@ -237,20 +236,8 @@ export function addExcludeFolderListItem(
 			cb.setIcon('up-chevron-glyph');
 			cb.setTooltip('Move up');
 			cb.onClick(() => {
-				if (excludedFolder.position === 0) { return; }
-				excludedFolder.position -= 1;
-				updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-				const oldExcludedFolder = plugin.settings.excludeFolders.find(
-					(folder) => folder.position === excludedFolder.position,
-				);
-				if (oldExcludedFolder) {
-					oldExcludedFolder.position += 1;
-					if (oldExcludedFolder.type === 'pattern') {
-						updatePattern(plugin, oldExcludedFolder, oldExcludedFolder);
-					} else {
-						updateExcludedFolder(plugin, oldExcludedFolder, oldExcludedFolder);
-					}
-				}
+				moveRule(plugin.settings.excludeFolders, excludedFolder, -1);
+				void plugin.saveSettings(true);
 				settings.refresh();
 			});
 		});
@@ -259,24 +246,8 @@ export function addExcludeFolderListItem(
 			cb.setIcon('down-chevron-glyph');
 			cb.setTooltip('Move down');
 			cb.onClick(() => {
-				if (excludedFolder.position === plugin.settings.excludeFolders.length - 1) {
-					return;
-				}
-				excludedFolder.position += 1;
-
-				updateExcludedFolder(plugin, excludedFolder, excludedFolder);
-				const oldExcludedFolder = plugin.settings.excludeFolders.find(
-					(folder) => folder.position === excludedFolder.position,
-				);
-				if (oldExcludedFolder) {
-					oldExcludedFolder.position -= 1;
-					if (oldExcludedFolder.type === 'pattern') {
-						updatePattern(plugin, oldExcludedFolder, oldExcludedFolder);
-					} else {
-						updateExcludedFolder(plugin, oldExcludedFolder, oldExcludedFolder);
-					}
-				}
-
+				moveRule(plugin.settings.excludeFolders, excludedFolder, 1);
+				void plugin.saveSettings(true);
 				settings.refresh();
 			});
 		});

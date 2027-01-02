@@ -2,7 +2,8 @@ import type FolderNotesPlugin from '../../main';
 import type { ExcludePattern } from '../ExcludePattern';
 import { Setting, Platform } from 'obsidian';
 import type { SettingsTab } from '../../settings/SettingsTab';
-import { addExcludedFolder, resyncArray, updateExcludedFolder } from './folderFunctions';
+import { addExcludedFolder, resyncArray } from './folderFunctions';
+import { moveRule } from './ruleFunctions';
 import PatternSettings from '../modals/PatternSettings';
 
 const REGEX_PREFIX = '{regex}';
@@ -114,25 +115,8 @@ export function addExcludePatternListItem(
 			cb.setIcon('up-chevron-glyph');
 			cb.setTooltip('Move up');
 			cb.onClick(() => {
-				if (pattern.position === 0) { return; }
-				pattern.position -= 1;
-				updatePattern(plugin, pattern, pattern);
-				const oldPattern = plugin.settings.excludeFolders.find(
-					(folder) => folder.position === pattern.position,
-				);
-				if (oldPattern) {
-					oldPattern.position += 1;
-					if (oldPattern.type === 'pattern') {
-						const pat = oldPattern as ExcludePattern;
-						updatePattern(
-							plugin,
-							pat,
-							pat,
-						);
-					} else {
-						updateExcludedFolder(plugin, oldPattern, oldPattern);
-					}
-				}
+				moveRule(plugin.settings.excludeFolders, pattern, -1);
+				void plugin.saveSettings(true);
 				settings.refresh();
 			});
 		});
@@ -141,28 +125,8 @@ export function addExcludePatternListItem(
 			cb.setIcon('down-chevron-glyph');
 			cb.setTooltip('Move down');
 			cb.onClick(() => {
-				if (pattern.position === plugin.settings.excludeFolders.length - 1) {
-					return;
-				}
-				pattern.position += 1;
-
-				updatePattern(plugin, pattern, pattern);
-				const oldPattern = plugin.settings.excludeFolders.find(
-					(folder) => folder.position === pattern.position,
-				);
-				if (oldPattern) {
-					oldPattern.position -= 1;
-					if (oldPattern.type === 'pattern') {
-						const pat = oldPattern as ExcludePattern;
-						updatePattern(
-							plugin,
-							pat,
-							pat,
-						);
-					} else {
-						updateExcludedFolder(plugin, oldPattern, oldPattern);
-					}
-				}
+				moveRule(plugin.settings.excludeFolders, pattern, 1);
+				void plugin.saveSettings(true);
 				settings.refresh();
 			});
 		});
