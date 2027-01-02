@@ -161,8 +161,10 @@ export default class FolderNotesPlugin extends Plugin {
 		}));
 
 		this.registerEvent(this.app.vault.on('create', (file: TAbstractFile) => {
-			handleCreate(file, this).catch((err) => {
-				console.error(err); new Notice('Error handling file creation');
+			handleCreate(file, this).catch((error) => {
+				console.error(error);
+				const action = file instanceof TFolder ? 'create the folder note of' : 'create a folder for';
+				new Notice(`Could not ${action} "${file.path}": ${(error as Error).message}`);
 			});
 			this.handleVaultChange();
 		}));

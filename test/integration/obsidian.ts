@@ -1,4 +1,5 @@
-import type { Modifier, WorkspaceLeaf } from 'obsidian';
+import type * as NodeFs from 'node:fs';
+import type { FileSystemAdapter, Modifier, WorkspaceLeaf } from 'obsidian';
 import { afterEach, beforeEach } from 'vitest';
 import { evalInObsidian } from 'obsidian-integration-testing';
 import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
@@ -77,6 +78,30 @@ export async function createFiles(files: Record<string, string>): Promise<void> 
 				if (!path.endsWith('/')) await app.vault.create(path, content);
 			}
 		},
+	});
+}
+
+/** Creates the files and their folders on disk, as another program does. */
+export async function createFilesOnDisk(files: Record<string, string>): Promise<void> {
+	await evalInObsidian({
+		vaultPath,
+		input: { files },
+		callback: ({ app, files: contents }) => {
+			const fs = window.require('fs') as typeof NodeFs;
+			for (const [path, content] of Object.entries(contents)) {
+				const fullPath = (app.vault.adapter as FileSystemAdapter).getFullPath(path);
+				fs.mkdirSync(fullPath.replace(/[\\/][^\\/]*$/, ''), { recursive: true });
+				fs.writeFileSync(fullPath, content);
+			}
+		},
+	});
+}
+
+/** The texts of the notices that are shown. */
+export async function getNotices(): Promise<string[]> {
+	return evalInObsidian({
+		vaultPath,
+		callback: () => Array.from(document.querySelectorAll('.notice'), (notice) => notice.textContent ?? ''),
 	});
 }
 

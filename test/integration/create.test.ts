@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-	changeSettings, chooseInMenu, click, clickButton, clickFolder, createFiles, getActiveFile,
-	getEditorText, getPaths, hasCorePlugin, openFile, openSettingDialog, openSettings, pressKey,
-	resetObsidianForEachTest, runCommand, selectAllInEditor, typeInField,
+	changeSettings, chooseInMenu, click, clickButton, clickFolder, createFiles, createFilesOnDisk,
+	getActiveFile, getEditorText, getNotices, getPaths, hasCorePlugin, openFile,
+	openSettingDialog, openSettings, pressKey, resetObsidianForEachTest, runCommand, selectAllInEditor,
+	typeInField, waitForNothing,
 } from './obsidian';
 
 resetObsidianForEachTest();
@@ -20,6 +21,17 @@ describe('creating a folder note', () => {
 		await pressKey('Enter');
 
 		await expect.poll(getPaths).toEqual(['Garden/', 'Garden/Garden.md']);
+	});
+
+	it('leaves the folder notes of folders that another program creates', async () => {
+		await changeSettings({ autoCreate: true });
+
+		await createFilesOnDisk({ 'Garden/Garden.md': 'Roses', 'Yard/Yard.canvas': '{}' });
+
+		await expect.poll(getPaths).toEqual(['Garden/', 'Garden/Garden.md', 'Yard/', 'Yard/Yard.canvas']);
+		await waitForNothing();
+		expect(await getPaths()).toEqual(['Garden/', 'Garden/Garden.md', 'Yard/', 'Yard/Yard.canvas']);
+		expect(await getNotices()).toEqual([]);
 	});
 
 	it('creates one for the folder of the open note', async () => {

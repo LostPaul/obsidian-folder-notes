@@ -4,6 +4,7 @@ import {
 	createFolderNote,
 	getFolder,
 	getFolderNote,
+	hasFolderNoteOnDisk,
 	turnIntoFolderNote,
 } from '../functions/folderNoteFunctions';
 import {
@@ -73,6 +74,8 @@ async function createFolderForFile(file: TFile, plugin: FolderNotesPlugin): Prom
 	if (isFolderNoteAutoCreateSuppressed(plugin, folderPath)) { return; }
 
 	await withFolderNoteAutoCreateSuppressed(plugin, folderPath, async () => {
+		// A folder from another program, which Obsidian has not reported yet.
+		if (await plugin.app.vault.adapter.exists(folderPath)) return;
 		const newFolder = await plugin.app.vault.createFolder(folderPath);
 		await turnIntoFolderNote(plugin, file, newFolder);
 	});
@@ -100,5 +103,22 @@ async function handleFolderCreation(folder: TFolder, plugin: FolderNotesPlugin):
 	const folderNote = getFolderNote(plugin, folder.path);
 	if (folderNote) return;
 
-	await createFolderNote(plugin, folder.path, openFile, undefined, true);
+	await createFolderNoteUnlessOnDisk(folder, openFile, plugin);
+}
+
+async function createFolderNoteUnlessOnDisk(
+	folder: TFolder, openFile: boolean, plugin: FolderNotesPlugin,
+): Promise<void> {
+	// Another program can create the folder together with its folder note.
+	if (await hasFolderNoteOnDisk(plugin, folder.path)) return;
+
+	try {
+		await createFolderNote(plugin, folder.path, openFile, undefined, true);
+	} catch (error) {
+		// Another program can also create the note, or remove the folder, at the same moment.
+		const isFolderNoteMissing = await plugin.app.vault.adapter.exists(folder.path)
+			&& !await hasFolderNoteOnDisk(plugin, folder.path);
+		if (isFolderNoteMissing) throw error;
+		console.error(error);
+	}
 }
