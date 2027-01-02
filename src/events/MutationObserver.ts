@@ -297,6 +297,16 @@ async function updateFolderNamesInPath(
 		path += '/';
 		const folderPath = path.slice(0, -TRAILING_SLASH_LENGTH);
 
+		// A click can create the folder note too, so a folder without one needs the handler as well.
+		if (!clickableBreadcrumbs.has(breadcrumb)) {
+			clickableBreadcrumbs.add(breadcrumb);
+			breadcrumb.addEventListener('click', (e) => {
+				// The path stays on the screen when the plugin is turned off.
+				if (!fileExplorerMutationObserver) return;
+				handleViewHeaderClick(e, plugin, folderPath);
+			}, { capture: true });
+		}
+
 		const excludedFolder = getExcludedFolder(plugin, folderPath, true);
 		folderNote = excludedFolder?.disableFolderNote ? null : getFolderNote(plugin, folderPath);
 		if (!folderNote) {
@@ -305,13 +315,7 @@ async function updateFolderNamesInPath(
 			continue;
 		}
 		breadcrumb.classList.add('has-folder-note');
-		breadcrumb?.setAttribute('data-path', path.slice(0, -TRAILING_SLASH_LENGTH));
-		if (!clickableBreadcrumbs.has(breadcrumb)) {
-			clickableBreadcrumbs.add(breadcrumb);
-			breadcrumb.addEventListener('click', (e) => {
-				handleViewHeaderClick(e, plugin);
-			}, { capture: true });
-		}
+		breadcrumb.setAttribute('data-path', folderPath);
 
 		if (plugin.settings.frontMatterTitle.enabled) {
 			void plugin.fmtpHandler?.fmptUpdateFolderName(

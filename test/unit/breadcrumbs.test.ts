@@ -291,6 +291,69 @@ describe('clicking a folder in the path above a note', () => {
 	it.each([
 		['Ctrl', 'Windows', false, { ctrlKey: true }, {}],
 		['Cmd', 'macOS', true, { metaKey: true }, {}],
+		['Alt', 'Windows', false, { altKey: true }, { altKey: true, ctrlKey: false }],
+	])('creates the missing folder note with %s on %s', async (_key, _os, isMacOS, modifiers, settings) => {
+		vi.spyOn(Platform, 'isMacOS', 'get').mockReturnValue(isMacOS);
+		const { header, plugin } = await openNote('Garden/Plants/Rose.md', settings);
+
+		await click(header.breadcrumbs[1], modifiers);
+
+		expect(getFilePaths(plugin)).toContain('Garden/Plants/Plants.md');
+		expect(plugin.app.workspace.getActiveFile()?.path).toBe('Garden/Plants/Plants.md');
+		expect(header.revealed).toEqual([]);
+	});
+
+	it.each([
+		['with Ctrl, if only Alt creates folder notes', { ctrlKey: true }, { altKey: true, ctrlKey: false }],
+		['with Alt, if only Ctrl creates folder notes', { altKey: true }, { altKey: false, ctrlKey: true }],
+		['if the setting is off', { ctrlKey: true }, { openFolderNoteOnClickInPath: false }],
+	])('creates no folder note %s', async (_, modifiers, settings) => {
+		const { header, plugin } = await openNote('Garden/Plants/Rose.md', settings);
+
+		await click(header.breadcrumbs[1], modifiers);
+
+		expect(getFilePaths(plugin)).not.toContain('Garden/Plants/Plants.md');
+		expect(header.revealed).toEqual(['Garden/Plants']);
+	});
+
+	it('creates no folder note in a folder excluded from folder notes', async () => {
+		const { header, plugin } = await openNote('Yard/Shed.md', {}, (p) => {
+			const excluded = new ExcludedFolder('Yard', 0, undefined, p);
+			p.settings.excludeFolders.push(Object.assign(excluded, { disableFolderNote: true }));
+		});
+
+		await click(header.breadcrumbs[0], { ctrlKey: true });
+
+		expect(getFilePaths(plugin)).not.toContain('Yard/Yard.md');
+		expect(header.revealed).toEqual(['Yard']);
+	});
+
+	it('is left to Obsidian once the plugin is turned off', async () => {
+		const { header, plugin } = await openNote('Garden/Plants/Rose.md');
+		unregisterFileExplorerObserver();
+
+		await click(header.breadcrumbs[0]);
+		await click(header.breadcrumbs[1], { ctrlKey: true });
+
+		expect(plugin.app.workspace.getActiveFile()).toBeNull();
+		expect(getFilePaths(plugin)).not.toContain('Garden/Plants/Plants.md');
+		expect(header.revealed).toEqual(['Garden', 'Garden/Plants']);
+	});
+
+	it('creates nothing if the text in the path is not the name of a folder', async () => {
+		// A theme can show the path in capital letters, and then innerText has them too.
+		const { header, plugin } = await openNote('YARD/Shed.md');
+		const paths = getFilePaths(plugin);
+
+		await click(header.breadcrumbs[0], { ctrlKey: true });
+
+		expect(getFilePaths(plugin)).toEqual(paths);
+		expect(header.revealed).toEqual(['YARD']);
+	});
+
+	it.each([
+		['Ctrl', 'Windows', false, { ctrlKey: true }, {}],
+		['Cmd', 'macOS', true, { metaKey: true }, {}],
 		['Alt', 'Windows', false, { altKey: true }, { altKey: true }],
 	])('creates the folder note again with %s on %s', async (_key, _os, isMacOS, modifiers, settings) => {
 		vi.spyOn(Platform, 'isMacOS', 'get').mockReturnValue(isMacOS);

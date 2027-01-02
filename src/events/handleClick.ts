@@ -1,4 +1,4 @@
-import { Keymap, Platform, type TFile } from 'obsidian';
+import { Keymap, Platform, TFolder, type TFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import { openFolderNote, createFolderNote, getFolderNote } from '../functions/folderNoteFunctions';
 import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
@@ -14,13 +14,14 @@ import {
  * The event is only stopped if the plugin handles the click, so it has to be decided synchronously. Otherwise
  * Obsidian gets the original click and reveals the folder.
  */
-export function handleViewHeaderClick(event: MouseEvent, plugin: FolderNotesPlugin): void {
+export function handleViewHeaderClick(
+	event: MouseEvent,
+	plugin: FolderNotesPlugin,
+	folderPath: string,
+): void {
 	if (!plugin.settings.openFolderNoteOnClickInPath) return;
-	const { targetNode } = event;
-	if (!targetNode?.instanceOf(HTMLElement)) return;
-
-	const folderPath = targetNode.getAttribute('data-path');
-	if (!folderPath) return;
+	// The path is put together from the texts on the screen, which a theme or another plugin can change.
+	if (!(plugin.app.vault.getAbstractFileByPath(folderPath) instanceof TFolder)) return;
 
 	const excludedFolder = getExcludedFolder(plugin, folderPath, true);
 	if (excludedFolder?.disableFolderNote) return;
@@ -43,7 +44,8 @@ function stopEvent(event: MouseEvent): void {
 
 function shouldCreateFolderNote(event: MouseEvent, plugin: FolderNotesPlugin): boolean {
 	const usedCtrl = Platform.isMacOS ? event.metaKey : event.ctrlKey;
-	return (plugin.settings.altKey && event.altKey) || (usedCtrl && Keymap.isModEvent(event) === 'tab');
+	return (plugin.settings.altKey && event.altKey)
+		|| (plugin.settings.ctrlKey && usedCtrl && Keymap.isModEvent(event) === 'tab');
 }
 
 function handleFolderNoteReveal(plugin: FolderNotesPlugin, folderNote: TFile): void {

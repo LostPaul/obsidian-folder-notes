@@ -1,3 +1,4 @@
+import type { Modifier } from 'obsidian';
 import { describe, expect, it } from 'vitest';
 import {
 	changeSettings, click, clickCollapseIcon, clickFolder, createFiles, getActiveFile,
@@ -82,8 +83,8 @@ describe('clicking a folder in the file explorer', () => {
 });
 
 describe('clicking a folder in the path above a note', () => {
-	const clickInPath = (text: string): Promise<void> =>
-		click({ selector: '.mod-root .view-header-breadcrumb', text });
+	const clickInPath = (text: string, modifiers: Modifier[] = []): Promise<void> =>
+		click({ selector: '.mod-root .view-header-breadcrumb', text }, { modifiers });
 
 	it('opens its folder note', async () => {
 		await createFiles({ 'Garden/Garden.md': '', 'Garden/Plants.md': '' });
@@ -92,6 +93,15 @@ describe('clicking a folder in the path above a note', () => {
 		await clickInPath('Garden');
 
 		await expect.poll(getActiveFile).toBe('Garden/Garden.md');
+	});
+
+	it('creates the folder note on Ctrl/Cmd + click', async () => {
+		await createFiles({ 'Garden/Beds/Plants.md': '' });
+		await openFile('Garden/Beds/Plants.md');
+
+		await clickInPath('Beds', ['Mod']);
+
+		await expect.poll(getActiveFile).toBe('Garden/Beds/Beds.md');
 	});
 
 	it('leaves a folder without a folder note to Obsidian', async () => {
