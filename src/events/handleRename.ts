@@ -6,7 +6,7 @@ import {
 } from '../functions/folderNoteFunctions';
 import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
-	removeCSSClassFromFileExplorerEL, addCSSClassToFileExplorerEl,
+	updateOnlyFolderNoteClass,
 	unmarkFileAsFolderNote, hideFolderNoteInFileExplorer,
 	removeActiveFolder, setActiveFolder, updateCSSClassesForFolder,
 } from '../functions/styleFunctions';
@@ -17,24 +17,10 @@ export function handleRename(
 	oldPath: string,
 	plugin: FolderNotesPlugin,
 ): void {
-	const folder = file.parent;
 	const oldFolder = plugin.app.vault.getAbstractFileByPath(getFolderPathFromString(oldPath));
 
-	if (folder instanceof TFolder) {
-		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
-		} else {
-			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
-		}
-	}
-
-	if (oldFolder instanceof TFolder) {
-		if (plugin.isEmptyFolderNoteFolder(oldFolder) && getFolderNote(plugin, oldFolder.path)) {
-			void addCSSClassToFileExplorerEl(oldFolder.path, 'only-has-folder-note', true, plugin);
-		} else {
-			removeCSSClassFromFileExplorerEL(oldFolder.path, 'only-has-folder-note', true, plugin);
-		}
-	}
+	updateOnlyFolderNoteClass(file.parent, plugin);
+	updateOnlyFolderNoteClass(oldFolder, plugin);
 
 	if (file instanceof TFolder) {
 		plugin.tabManager.updateTab(file.path);
@@ -49,7 +35,9 @@ export function handleRename(
 		}
 		return handleFolderMove(file, oldPath, plugin);
 
-	} else if (file instanceof TFile) {
+	}
+	/* v8 ignore else -- What is not a folder is a file. */
+	if (file instanceof TFile) {
 		if (isFileRename(file, oldPath)) {
 			void handleFileRename(file, oldPath, plugin);
 			return;

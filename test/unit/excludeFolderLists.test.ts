@@ -260,7 +260,7 @@ describe.each<RuleListKey>(['excludeFolders', 'whitelistFolders'])('the list of 
 		}
 		plugin.settingsOpened = true;
 		const fileExplorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		expect(fileExplorer.getClasses('Garden/Garden.md')).not.toContain('is-folder-note');
 
 		await list.click(0, tooltip);

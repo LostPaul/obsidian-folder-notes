@@ -224,7 +224,7 @@ export async function renderGeneral(settingsTab: SettingsTab): Promise<void> {
 					settingsTab.plugin.settings.storageLocation = value as 'insideFolder' | 'parentFolder';
 					await settingsTab.plugin.saveSettings();
 					settingsTab.refresh();
-					refreshAllFolderStyles(true, settingsTab.plugin);
+					refreshAllFolderStyles(settingsTab.plugin);
 				}),
 		)
 		.addButton((button) =>

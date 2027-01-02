@@ -349,7 +349,7 @@ describe('createFolderNote', () => {
 
 		expect(getFilePaths(plugin)).toEqual(['Garden/Garden.md', 'Garden/Old.md']);
 		expect(plugin.settings.excludeFolders).toEqual([]);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		expect(explorer.getClasses('Garden')).toContain('has-folder-note');
 	});
 
@@ -524,7 +524,7 @@ describe('turnIntoFolderNote', () => {
 			{ 'Garden/Garden.md': 'Old', 'Garden/Plants.md': 'New' }, { showRenameConfirmation },
 		);
 		const explorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		const dialogs = watchDialogs();
 
 		await turnIntoFolderNote(
@@ -649,7 +649,7 @@ describe('detachFolderNote', () => {
 		// The settings for a folder that the user excludes must not matter here.
 		plugin.settings.excludeFolderDefaultSettings.disableSync = false;
 		const explorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		expect(explorer.getClasses('Garden/Garden.md')).toContain('is-folder-note');
 
 		detachFolderNote(plugin, getFile(plugin, 'Garden/Garden.md'));
@@ -826,7 +826,7 @@ describe('deleteFolderNote', () => {
 			{ 'Garden/Garden.md': '', 'Garden/Plants.md': '', 'Yard/Yard.md': '' }, { showDeleteConfirmation },
 		);
 		const explorer = createFileExplorer(plugin);
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		showFolderNoteInFileExplorer('Garden', plugin);
 		showFolderNoteInFileExplorer('Yard', plugin);
 		const dialogs = watchDialogs();

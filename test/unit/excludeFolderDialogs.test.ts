@@ -112,7 +112,7 @@ function openRuleDialog(name: string, changes: Rule = {}): {
 	// As while the settings are open: saving them doesn't draw the marks again by itself.
 	plugin.settingsOpened = true;
 	const fileExplorer = createFileExplorer(plugin);
-	refreshAllFolderStyles(true, plugin);
+	refreshAllFolderStyles(plugin);
 	const dialog = createDialog(plugin, rule as never);
 	dialog.open();
 	return {
@@ -218,7 +218,7 @@ describe('the marks in the file explorer', () => {
 	it.each(['a whitelisted folder', 'a whitelisted pattern'])('follow "Hide folder note in file explorer" of %s', async (name) => {
 		const { isMarked, plugin } = openRuleDialog(name);
 		plugin.settings.excludeFolders = [new ExcludedFolder('Garden', 0, undefined, plugin)];
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		expect(isMarked(NOTE)).toBe(false);
 
 		getToggle('Hide folder note in file explorer').click();

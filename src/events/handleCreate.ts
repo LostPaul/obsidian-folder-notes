@@ -1,6 +1,7 @@
 import { TFolder, TFile, type TAbstractFile } from 'obsidian';
 import type FolderNotesPlugin from '../main';
 import {
+	buildFullPath,
 	createFolderNote,
 	getFolder,
 	getFolderNote,
@@ -15,20 +16,14 @@ import { getExcludedFolder } from '../ExcludeFolders/functions/folderFunctions';
 import {
 	removeCSSClassFromFileExplorerEL,
 	addCSSClassToFileExplorerEl,
+	updateOnlyFolderNoteClass,
 } from '../functions/styleFunctions';
-import { isFileInAttachmentFolder } from '../functions/utils';
+import { getFolderPathFromString, isFileInAttachmentFolder } from '../functions/utils';
 
 export async function handleCreate(file: TAbstractFile, plugin: FolderNotesPlugin): Promise<void> {
 	if (!plugin.app.workspace.layoutReady) return;
 
-	const folder = file.parent;
-	if (folder instanceof TFolder) {
-		if (plugin.isEmptyFolderNoteFolder(folder) && getFolderNote(plugin, folder.path)) {
-			void addCSSClassToFileExplorerEl(folder.path, 'only-has-folder-note', true, plugin);
-		} else {
-			removeCSSClassFromFileExplorerEL(folder.path, 'only-has-folder-note', true, plugin);
-		}
-	}
+	updateOnlyFolderNoteClass(file.parent, plugin);
 
 	if (file instanceof TFile) {
 		await handleFileCreation(file, plugin);
@@ -65,10 +60,7 @@ async function createFolderForFile(file: TFile, plugin: FolderNotesPlugin): Prom
 	if (!plugin.settings.supportedFileTypes.includes(file.extension)) { return; }
 	if (isFileInAttachmentFolder(plugin, file)) { return; }
 
-	const { parent } = file;
-	if (!parent) { return; }
-
-	const folderPath = parent.isRoot() ? file.basename : `${parent.path}/${file.basename}`;
+	const folderPath = buildFullPath({ path: getFolderPathFromString(file.path) }, file.basename);
 	if (plugin.app.vault.getAbstractFileByPath(folderPath)) { return; }
 	// Another new file with the same name is getting this folder.
 	if (isFolderNoteAutoCreateSuppressed(plugin, folderPath)) { return; }

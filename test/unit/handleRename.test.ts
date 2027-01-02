@@ -75,7 +75,7 @@ function createMarkingPlugin(...args: Parameters<typeof createPlugin>): {
 	const plugin = createPlugin(...args);
 	const explorer = createFileExplorer(plugin);
 	plugin.app.vault.on('rename', (file, oldPath) => handleRename(file, oldPath, plugin));
-	refreshAllFolderStyles(true, plugin);
+	refreshAllFolderStyles(plugin);
 	return { explorer, plugin };
 }
 

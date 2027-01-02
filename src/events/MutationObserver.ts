@@ -75,7 +75,7 @@ function initializeBreadcrumbs(plugin: FolderNotesPlugin): void {
 		scheduleIdle(() => {
 			const file = leaf.view instanceof FileView ? leaf.view.file : null;
 			void updateFolderNamesInPath(plugin, titleContainer, file);
-		}, { timeout: 1000 });
+		});
 	});
 }
 
@@ -174,7 +174,6 @@ function reconcileFolderTitles(plugin: FolderNotesPlugin, explorer: HTMLElement)
 	if (!plugin.settings.frontMatterTitle.enabled) return;
 	const allTitles = explorer.querySelectorAll('.nav-folder-title');
 	for (const folderTitle of Array.from(allTitles)) {
-		if (!(folderTitle.instanceOf(HTMLElement))) continue;
 		const folderPath = folderTitle.getAttribute('data-path');
 		if (!folderPath) continue;
 		void plugin.fmtpHandler?.fmptUpdateFolderName(
@@ -184,9 +183,8 @@ function reconcileFolderTitles(plugin: FolderNotesPlugin, explorer: HTMLElement)
 	}
 }
 
-function getAffectedFolderPath(target: Node | null): string | null {
-	if (!target || !(target.instanceOf(HTMLElement))) return null;
-	const folder = target.closest('.nav-folder');
+function getAffectedFolderPath(target: Element | null): string | null {
+	const folder = target?.closest('.nav-folder');
 	const folderTitle = folder?.querySelector('.nav-folder-title');
 	return folderTitle?.getAttribute('data-path') ?? null;
 }
@@ -222,9 +220,7 @@ function processAddedFolders(node: HTMLElement, plugin: FolderNotesPlugin): bool
 				const retryFolderEl = folderTitle.closest('.nav-folder-title');
 				const retryFolderPath = retryFolderEl?.getAttribute('data-path') || '';
 				if (!fileExplorerMutationObserver || !folderTitle.isConnected) return;
-				if (retryFolderEl && retryFolderPath) {
-					void setupFolderTitle(folderTitle, plugin, retryFolderPath);
-				}
+				void setupFolderTitle(folderTitle, plugin, retryFolderPath);
 			}, RETRY_TIMEOUT);
 			return;
 		}
@@ -338,14 +334,13 @@ async function updateFolderNamesInPath(
 	title?.classList.toggle('path-is-folder-note', isFolderNote);
 }
 
+const IDLE_TIMEOUT_MS = 1000;
+
 // Schedules a callback to run when the browser is idle, or after a timeout as a fallback.
-// - callback: The function to execute when idle or after the timeout.
-// - options: Optional object with a 'timeout' property (in milliseconds).
-function scheduleIdle(callback: () => void, options?: { timeout: number }): void {
-	const DEFAULT_IDLE_TIMEOUT = 200;
+function scheduleIdle(callback: () => void): void {
 	if (typeof window.requestIdleCallback === 'function') {
-		window.requestIdleCallback(callback, options);
+		window.requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });
 	} else {
-		window.setTimeout(callback, options?.timeout || DEFAULT_IDLE_TIMEOUT);
+		window.setTimeout(callback, IDLE_TIMEOUT_MS);
 	}
 }

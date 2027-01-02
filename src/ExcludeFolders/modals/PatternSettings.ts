@@ -81,7 +81,7 @@ export default class PatternSettings extends Modal {
 					.onChange(async (value) => {
 						this.pattern.showFolderNote = value;
 						await this.plugin.saveSettings();
-						refreshAllFolderStyles(true, this.plugin);
+						refreshAllFolderStyles(this.plugin);
 						this.display();
 					}),
 			);

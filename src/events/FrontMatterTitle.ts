@@ -76,10 +76,7 @@ export class FrontMatterTitlePluginHandler {
 		}
 		if (this.disposed) return;
 		if (this.plugin.settings.frontMatterTitle.enabled) {
-			const dispatcher = this.api?.getEventDispatcher();
-			if (dispatcher) {
-				this.dispatcher = dispatcher;
-			}
+			this.dispatcher = this.api?.getEventDispatcher() ?? null;
 			const event: Listener<Events, 'manager:update'> = {
 				name: 'manager:update',
 				cb: (data): void => {
@@ -87,10 +84,7 @@ export class FrontMatterTitlePluginHandler {
 				},
 			};
 			// Keep ref to remove listener
-			const ref = dispatcher?.addListener(event);
-			if (ref) {
-				this.eventRef = ref;
-			}
+			this.eventRef = this.dispatcher?.addListener(event) ?? null;
 			this.plugin.updateAllBreadcrumbs();
 		}
 		// Wait for the Front Matter Title plugin to finish processing all files
@@ -252,20 +246,14 @@ export class FrontMatterTitlePluginHandler {
 	}
 
 	async getNewFolderName(folder: TFolder): Promise<string | null> {
-		if (this.modifiedFolders.has(folder.path)) {
-			const modifiedFolder = this.modifiedFolders.get(folder.path);
-			if (modifiedFolder) {
-				return modifiedFolder.newName;
-			}
-		}
+		const modifiedFolder = this.modifiedFolders.get(folder.path);
+		if (modifiedFolder) return modifiedFolder.newName;
 		const folderNote = getFolderNote(this.plugin, folder.path);
-		if (!folderNote) return null;
-		const resolver = this.api?.getResolverFactory()?.createResolver('#feature-id#');
-		return resolver?.resolve(folderNote?.path ?? '') ?? null;
+		return folderNote ? this.resolveTitle(folderNote.path) : null;
 	}
 
 	async getNewFileName(file: TFile): Promise<string | null> {
-		return this.resolveTitle(file?.path ?? '');
+		return this.resolveTitle(file.path);
 	}
 
 	resolveTitle(path: string): string | null {

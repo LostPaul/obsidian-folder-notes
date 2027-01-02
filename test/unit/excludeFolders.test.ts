@@ -418,7 +418,7 @@ describe('the marks in the file explorer', () => {
 		const explorer = createFileExplorer(plugin);
 		excludeFolder(plugin, 'Garden', { disableFolderNote });
 
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 
 		expect(explorer.getClasses('Garden').includes('has-folder-note')).toBe(!disableFolderNote);
 		expect(explorer.getClasses('Garden/Garden.md').includes('is-folder-note')).toBe(!disableFolderNote);
@@ -429,11 +429,11 @@ describe('the marks in the file explorer', () => {
 		const explorer = createFileExplorer(plugin);
 		excludeFolder(plugin, 'Garden');
 		whitelistFolder(plugin, 'Garden', { enableFolderNote: true });
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 		expect(explorer.getParentClasses('Garden')).toContain('show-folder-note-in-explorer');
 
 		plugin.settings.whitelistFolders[0].hideInFileExplorer = true;
-		refreshAllFolderStyles(true, plugin);
+		refreshAllFolderStyles(plugin);
 
 		expect(explorer.getParentClasses('Garden')).not.toContain('show-folder-note-in-explorer');
 	});

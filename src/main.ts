@@ -706,7 +706,7 @@ export default class FolderNotesPlugin extends Plugin {
 		await this.saveData(this.settings);
 		// cleanup any css if we need too
 		if ((!this.settingsOpened || reloadStyles === true) && reloadStyles !== false) {
-			refreshAllFolderStyles(true, this);
+			refreshAllFolderStyles(this);
 		}
 	}
 

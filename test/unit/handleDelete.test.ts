@@ -14,7 +14,7 @@ function createDeletingPlugin(...args: Parameters<typeof createPlugin>): {
 } {
 	const plugin = createPlugin(...args);
 	const explorer = createFileExplorer(plugin);
-	refreshAllFolderStyles(true, plugin);
+	refreshAllFolderStyles(plugin);
 	plugin.app.vault.on('delete', (file) => handleDelete(file, plugin));
 	return { plugin, explorer };
 }

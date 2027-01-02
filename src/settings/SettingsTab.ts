@@ -398,7 +398,6 @@ export class SettingsTab extends PluginSettingTab {
 					this.plugin,
 					folder.path,
 					undefined,
-					undefined,
 					oldTemplate,
 				);
 				if (!(folderNote instanceof TFile)) { continue; }
@@ -489,6 +488,6 @@ export class SettingsTab extends PluginSettingTab {
 		if (!this.plugin.settingsOpened) { return; }
 		this.plugin.settingsOpened = false;
 		// While the settings are open, saving them doesn't draw the marks in the file explorer again.
-		refreshAllFolderStyles(true, this.plugin);
+		refreshAllFolderStyles(this.plugin);
 	}
 }
