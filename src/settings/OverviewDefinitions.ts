@@ -37,7 +37,7 @@ function docsLink(text: string, anchor: string, before = ''): DocumentFragment {
 
 function renderIncludeTypes(tab: SettingsTab, setting: Setting): void {
 	const overview = tab.plugin.settings.defaultOverview;
-	const list = new ListComponent(setting.settingEl, overview.includeTypes || [], ['markdown', 'folder']);
+	const list = new ListComponent(setting.settingEl, overview.includeTypes, ['markdown', 'folder']);
 	list.on('update', (values) => {
 		overview.includeTypes = values as includeTypes[];
 		void tab.saveOverviewDefaults();

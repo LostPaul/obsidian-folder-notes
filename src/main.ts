@@ -66,8 +66,8 @@ interface EditModeLike {
 }
 
 interface ViewWithEditModes {
+	/** Missing in a tab that Obsidian has not loaded yet. */
 	editMode?: EditModeLike;
-	sourceMode?: EditModeLike;
 }
 
 const OVERVIEW_UPDATE_DEBOUNCE_MS = 2000;
@@ -324,7 +324,7 @@ export default class FolderNotesPlugin extends Plugin {
 		if (this.isEditorDropPatched) return;
 		const clipboardManager = this.app.workspace.getLeavesOfType('markdown')
 			.map(({ view }) => view as ViewWithEditModes)
-			.map((view) => (view.editMode ?? view.sourceMode)?.clipboardManager)
+			.map((view) => view.editMode?.clipboardManager)
 			.find((manager) => manager);
 		if (!clipboardManager) return;
 
@@ -632,11 +632,8 @@ export default class FolderNotesPlugin extends Plugin {
 
 	async changeFolderNameInPath(
 		folder: TFolder,
-		newName: string | null | undefined,
 		breadcrumb: HTMLElement,
 	): Promise<void> {
-		if (!newName) newName = folder.name;
-
 		breadcrumb.textContent = folder.newName || folder.name;
 		breadcrumb.setAttribute('old-name', folder.name);
 		breadcrumb.setAttribute('data-path', folder.path);

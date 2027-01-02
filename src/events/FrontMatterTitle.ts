@@ -187,7 +187,7 @@ export class FrontMatterTitlePluginHandler {
 			void this.plugin.changeFolderNameInExplorer(folder, title, canRetry);
 		}
 		if (data.breadcrumb) {
-			void this.plugin.changeFolderNameInPath(folder, title, data.breadcrumb);
+			void this.plugin.changeFolderNameInPath(folder, data.breadcrumb);
 		}
 		if (isEvent) this.plugin.updateAllBreadcrumbs();
 	}

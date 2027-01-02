@@ -4,6 +4,7 @@ export default class NewFolderNameModal extends Modal {
 	plugin: FolderNotesPlugin;
 	app: App;
 	folder: TFolder;
+	textarea!: HTMLTextAreaElement;
 	constructor(app: App, plugin: FolderNotesPlugin, folder: TFolder) {
 		super(app);
 		this.plugin = plugin;
@@ -22,12 +23,9 @@ export default class NewFolderNameModal extends Modal {
 		});
 
 		this.modalEl.classList.add('mod-file-rename');
-		const modalTitle = this.modalEl.querySelector('div.modal-title');
-		if (modalTitle) {
-			modalTitle.textContent = 'Folder title';
-		}
+		this.titleEl.setText('Folder title');
 
-		const textarea = contentEl.createEl('textarea', {
+		this.textarea = contentEl.createEl('textarea', {
 			text: this.folder.name,
 			attr: {
 				placeholder: 'Enter the name of the folder',
@@ -37,11 +35,11 @@ export default class NewFolderNameModal extends Modal {
 			},
 		});
 
-		textarea.addEventListener('focus', function () {
+		this.textarea.addEventListener('focus', function () {
 			this.select();
 		});
 
-		textarea.focus();
+		this.textarea.focus();
 
 		const buttonContainer = this.modalEl.createDiv({ cls: 'modal-button-container' });
 		const saveButton = buttonContainer.createEl('button', { text: 'Save', cls: 'mod-cta' });
@@ -65,19 +63,15 @@ export default class NewFolderNameModal extends Modal {
 	}
 
 	saveFolderName(): void {
-		const textarea = this.contentEl.querySelector('textarea');
-		if (textarea) {
-			const newName = textarea.value.trim();
-			if (newName.trim() !== '') {
-				const folderBasePath = this.folder.path.slice(
-					0,
-					this.folder.path.lastIndexOf('/') + 1,
-				);
-				const newFolderPath = folderBasePath + newName.trim();
-				if (!this.app.vault.getAbstractFileByPath(newFolderPath)) {
-					void this.plugin.app.fileManager.renameFile(this.folder, newFolderPath);
-				}
-			}
+		const newName = this.textarea.value.trim();
+		if (newName === '') return;
+		const folderBasePath = this.folder.path.slice(
+			0,
+			this.folder.path.lastIndexOf('/') + 1,
+		);
+		const newFolderPath = folderBasePath + newName;
+		if (!this.app.vault.getAbstractFileByPath(newFolderPath)) {
+			void this.plugin.app.fileManager.renameFile(this.folder, newFolderPath);
 		}
 	}
 }

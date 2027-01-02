@@ -38,11 +38,7 @@ export function getWhitelistedFolder(
 		for (const matchedFolder of combinedWhitelistedFolders) {
 			propertiesToCopy.forEach((property) => {
 				const value = (matchedFolder as Partial<WhitelistedFolder>)[property];
-				if (value === true) {
-					(whitelistedFolder as Partial<WhitelistedFolder>)[property] = true as never;
-				} else if (!value) {
-					(whitelistedFolder as Partial<WhitelistedFolder>)[property] = false as never;
-				}
+				(whitelistedFolder as Partial<WhitelistedFolder>)[property] = !!value as never;
 			});
 		}
 	}

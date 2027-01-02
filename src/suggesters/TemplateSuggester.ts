@@ -45,8 +45,8 @@ export class TemplateSuggest extends AbstractInputSuggest<TemplateSuggestion> {
 						},
 					];
 				}
-			} else if (templateFolder) {
-				folder = this.plugin.app.vault.getAbstractFileByPath(templateFolder);
+			} else {
+				folder = this.plugin.app.vault.getAbstractFileByPath(templateFolder as string);
 			}
 
 			if (!(folder instanceof TFolder)) {
